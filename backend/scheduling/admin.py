@@ -1,3 +1,27 @@
 from django.contrib import admin
-from .models import AvailabilityRequest, Branch, Employee, Shift, ShiftSwapRequest
-admin.site.register([Branch, Employee, Shift, AvailabilityRequest, ShiftSwapRequest])
+
+from .models import (
+    Attestation,
+    MedicalCheckup,
+    Notice,
+    Shift,
+    ShiftHistory,
+    ShiftSwapRequest,
+    ShiftVisit,
+    ShiftWish,
+    User,
+)
+
+admin.site.register(
+    [
+        User,
+        MedicalCheckup,
+        Attestation,
+        ShiftWish,
+        Shift,
+        Notice,
+        ShiftVisit,
+        ShiftHistory,
+        ShiftSwapRequest,
+    ]
+)
