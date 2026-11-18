@@ -218,3 +218,14 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+
+# Dependencies
+node_modules/
+
+# IDE
+.idea/
+
+# macOS
+.DS_Store
+

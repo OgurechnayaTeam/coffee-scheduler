@@ -1,0 +1,27 @@
+
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="35"
+     height="35"
+     viewBox="0 0 35 35"
+     fill="none">
+
+    <rect x="5" y="6"
+          width="25" height="25"
+          rx="5"
+          stroke="white"
+          stroke-width="2.8"/>
+
+    <path d="M5 14H30"
+          stroke="white"
+          stroke-width="2.8"/>
+
+    <path d="M12 4V8 M23 4V8"
+          stroke="white"
+          stroke-width="2.8"
+          stroke-linecap="round"/>
+
+    <circle cx="12" cy="22" r="2.1" fill="white"/>
+    <circle cx="17.5" cy="22" r="2.1" fill="white"/>
+    <circle cx="23" cy="22" r="2.1" fill="white"/>
+
+</svg>

@@ -1,0 +1,442 @@
+
+.schedule-page {
+    display: flex;
+    min-height: 100vh;
+    background: #b1a18d;
+    color: white;
+    font-family: Arial, sans-serif;
+}
+
+.schedule-sidebar {
+    width: 102px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 30px;
+    border-right: 1px solid rgba(255,255,255,0.15);
+}
+
+.sidebar-logo {
+    font-size: 42px;
+    margin-top: 20px;
+}
+
+.sidebar-button {
+    background: none;
+    border: none;
+    color: white;
+    font-size: 30px;
+    cursor: pointer;
+}
+
+
+.sidebar-button.active {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    background: #91a4ce;
+    border: none;
+    border-radius: 50%;
+
+    width: 70px;
+    height: 70px;
+    padding: 0;
+}
+
+
+.sidebar-button.logout {
+    margin-top: auto;
+    margin-bottom: 30px;
+}
+
+.schedule-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.schedule-header {
+    height: 90px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 30px 0 18px;
+}
+
+.schedule-header h1 {
+    margin: 0;
+    font-size: 28px;
+    font-weight: 400;
+}
+
+.header-actions {
+    display: flex;
+    gap: 18px;
+}
+
+.header-actions button {
+    background: none;
+    border: 1px solid white;
+    border-radius: 50%;
+    color: white;
+    width: 44px;
+    height: 44px;
+    cursor: pointer;
+}
+
+.schedule-main {
+    display: flex;
+    gap: 14px;
+    padding: 0 18px 24px 8px;
+}
+
+.schedule-left {
+    width: 392px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 30px;
+}
+
+.placeholder-card {
+    background: #c5ac8c;
+    border-radius: 44px;
+    padding: 30px;
+    min-height: 120px;
+    box-shadow: 0 15px 25px rgba(0,0,0,0.12);
+}
+
+.schedule-right {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+}
+
+.schedule-toolbar {
+    min-height: 68px;
+    border-radius: 40px;
+    background: #c1b4a5;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px 0 32px;
+    gap: 16px;
+    font-size: 24px;
+}
+
+.schedule-toolbar input {
+    width: 45%;
+    padding: 10px 20px;
+    border-radius: 30px;
+    border: 1px solid white;
+    background: rgba(255,255,255,0.1);
+    color: white;
+    font-size: 20px;
+}
+
+.schedule-toolbar input::placeholder {
+    color: white;
+}
+
+.schedule-table {
+    flex: 1;
+    min-height: 650px;
+    background: #f0f0f2;
+    color: #91a4ce;
+    border-radius: 44px;
+    padding: 30px;
+    box-shadow: 0 15px 25px rgba(0,0,0,0.15);
+}
+
+@media (max-width: 1100px) {
+    .schedule-main {
+        flex-direction: column;
+    }
+
+    .schedule-left {
+        width: auto;
+    }
+}
+
+
+.schedule-grid {
+    display: grid;
+    grid-template-columns: 155px repeat(7, minmax(90px, 1fr));
+    gap: 12px 8px;
+    overflow-x: auto;
+}
+
+.schedule-grid-empty {
+    grid-column: 1;
+}
+
+.schedule-day-header {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    color: #91a4ce;
+    font-size: 20px;
+}
+
+.schedule-day-header strong {
+    font-size: 25px;
+}
+
+.schedule-row {
+    display: contents;
+}
+
+.employee-info {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    color: #91a4ce;
+    font-size: 16px;
+}
+
+.employee-info span {
+    font-size: 14px;
+}
+
+.shift-cell {
+    min-height: 68px;
+    border-radius: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 6px;
+    font-size: 14px;
+    color: #6e86b2;
+    white-space: nowrap;
+}
+
+.shift-work {
+    background: #e4e4e6;
+}
+
+.shift-off {
+    background: #d2e8d0;
+}
+
+
+.schedule-filters {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    color: #91a4ce;
+}
+
+.schedule-filters h3 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.schedule-filters label {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-size: 17px;
+    cursor: pointer;
+}
+
+.schedule-filters input[type="radio"] {
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    accent-color: #91a4ce;
+    cursor: pointer;
+}
+
+.schedule-empty {
+    grid-column: 1 / -1;
+    text-align: center;
+    color: #91a4ce;
+    padding: 30px;
+    font-size: 18px;
+}
+
+
+
+.statistics-card {
+    background: #f0f0f2;
+    border-radius: 48px;
+    padding: 24px 40px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    color: #91a4ce;
+}
+
+.statistics-line {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    font-size: 20px;
+    white-space: nowrap;
+}
+
+.statistics-line strong {
+    font-weight: 700;
+    color: #91a4ce;
+}
+
+.statistics-line .statistics-requests {
+    color: #c94c4c;
+}
+
+
+/* Компактный режим страницы */
+
+.schedule-page {
+    font-size: 14px;
+}
+
+.schedule-main {
+    gap: 16px;
+}
+
+.schedule-left {
+    gap: 14px;
+}
+
+.placeholder-card {
+    padding: 16px;
+}
+
+.schedule-header h1 {
+    font-size: 26px;
+}
+
+.schedule-grid {
+    grid-template-columns: 135px repeat(7, minmax(75px, 1fr));
+    gap: 8px 5px;
+}
+
+.employee-info {
+    font-size: 12px;
+}
+
+.shift-cell {
+    font-size: 12px;
+    padding: 8px 4px;
+}
+
+.schedule-day-header {
+    font-size: 12px;
+}
+
+.statistics-card {
+    padding: 18px 20px;
+    border-radius: 30px;
+    gap: 8px;
+}
+
+.statistics-line {
+    font-size: 15px;
+    white-space: normal;
+}
+
+.sidebar-logo-icon {
+    width: 35px;
+    height: 39px;
+    object-fit: contain;
+    display: block;
+}
+
+
+.profile-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+}
+
+.profile-icon {
+    display: block;
+    width: 29px;
+    height: 32px;
+    object-fit: contain;
+    object-position: center;
+}
+
+.profile-button:hover {
+    opacity: 0.8;
+}
+
+
+.sidebar-button.logout {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    margin-top: auto;
+    margin-bottom: 30px;
+}
+
+.sidebar-button.logout .sidebar-icon {
+    width: 35px;
+    height: 35px;
+    object-fit: contain;
+    display: block;
+}
+ /* иконка выхода */
+
+.sidebar-button.logout {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    margin-top: auto;
+    margin-bottom: 30px;
+}
+
+.sidebar-button.logout .sidebar-icon {
+    width: 35px;
+    height: 55px;
+    object-fit: contain;
+    display: block;
+}
+
+
+/* Размер кнопок навигации */
+
+.schedule-sidebar .sidebar-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 50px;
+    height: 50px;
+    padding: 0;
+    flex-shrink: 0;
+}
+
+/* Голубой круг активной вкладки */
+
+.schedule-sidebar .sidebar-button.active {
+    background: #91a4ce;
+    border-radius: 50%;
+}
+
+/* Размер SVG внутри кнопок */
+
+.schedule-sidebar .sidebar-button .sidebar-icon {
+    width: 35px;
+    height: 35px;
+    object-fit: contain;
+    display: block;
+}
+
+
+

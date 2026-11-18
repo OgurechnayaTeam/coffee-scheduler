@@ -1,2 +1,40 @@
-const apiBase=import.meta.env.VITE_API_BASE_URL??"http://localhost:8000/api";
-export default function App(){return <main className="container py-5"><div className="row justify-content-center"><div className="col-lg-8"><p className="text-uppercase text-secondary fw-semibold small mb-2">Cafe team planning</p><h1 className="display-5 fw-bold">Coffee Scheduler</h1><p className="lead text-secondary">A simple place to build and view weekly staff schedules.</p><section className="card shadow-sm mt-4"><div className="card-body"><h2 className="h5">Project scaffold is running</h2><p className="mb-2">Next milestone: create a branch, add employees, and schedule the first shift.</p><code>{apiBase}/health/</code></div></section></div></div></main>}
+
+import { useState } from "react";
+import LoginPage from "./pages/LoginPage";
+import SchedulePage from "./pages/SchedulePage";
+import UsersPage from "./pages/UsersPage";
+import Sidebar from "./components/Sidebar";
+import "./pages/SchedulePage.css";
+
+type Page = "schedule" | "users";
+
+export default function App() {
+    const [isLoggedIn, setIsLoggedIn] = useState(false);
+    const [currentPage, setCurrentPage] = useState<Page>("schedule");
+
+    // Если пользователь не авторизован
+    if (!isLoggedIn) {
+        return (
+            <LoginPage
+                onLogin={() => setIsLoggedIn(true)}
+            />
+        );
+    }
+
+    // Если пользователь авторизован
+    return (
+        <div className="schedule-page">
+            <Sidebar
+                currentPage={currentPage}
+                onNavigate={setCurrentPage}
+            />
+
+            {currentPage === "users" ? (
+                <UsersPage />
+            ) : (
+                <SchedulePage />
+            )}
+        </div>
+    );
+}
+
