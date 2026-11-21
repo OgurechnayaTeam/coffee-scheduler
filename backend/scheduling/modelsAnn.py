@@ -20,6 +20,8 @@ class User(models.Model):
     role     = models.IntegerField("Роль", choices=Role.choices, default=Role.EMPLOYEE)
     phonenumber = models.CharField("Телефон", max_length=12, blank=True)
 
+    token = models.CharField("Токен", max_length=64, blank=True, null=True, unique=True)
+
     def __str__(self):
         return f"{self.fam} {self.name} {self.otch}"
 

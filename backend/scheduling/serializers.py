@@ -16,7 +16,7 @@ from .models import (
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        exclude = ["password"]
+        exclude = ["password", "token"]
 
 
 class MedicalCheckupSerializer(serializers.ModelSerializer):
@@ -74,3 +74,13 @@ class ShiftSwapRequestSerializer(serializers.ModelSerializer):
     class Meta:
         model = ShiftSwapRequest
         fields = "__all__"
+
+class UserRegistrationSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ['fam', 'name', 'otch', 'login', 'password', 'role', 'phonenumber']
+        extra_kwargs = {'password': {'write_only': True}}
+
+class LoginSerializer(serializers.Serializer):
+    login = serializers.CharField()
+    password = serializers.CharField()

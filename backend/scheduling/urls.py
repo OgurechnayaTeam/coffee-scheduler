@@ -1,3 +1,4 @@
+from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 
 from .views import (
@@ -10,6 +11,8 @@ from .views import (
     ShiftVisitViewSet,
     ShiftWishViewSet,
     UserViewSet,
+    RegisterView,
+    LoginView,
 )
 
 router = DefaultRouter()
@@ -23,4 +26,10 @@ router.register("shift-visits", ShiftVisitViewSet)
 router.register("shift-history", ShiftHistoryViewSet)
 router.register("shift-swap-requests", ShiftSwapRequestViewSet)
 
-urlpatterns = router.urls
+urlpatterns = [
+    path('register/', RegisterView.as_view(), name='register'),
+    path('login/', LoginView.as_view(), name='login'),
+
+    path('', include(router.urls)),
+]
+

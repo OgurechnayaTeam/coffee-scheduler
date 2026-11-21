@@ -4,6 +4,14 @@ from rest_framework.permissions import IsAuthenticatedOrReadOnly
 from django.utils.dateparse import parse_date
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from rest_framework.permissions import AllowAny
+from django.contrib.auth import authenticate
+from .authentication import generate_token
+from .serializers import UserRegistrationSerializer, LoginSerializer
+
 from .models import (
     Attestation,
     MedicalCheckup,
@@ -126,3 +134,46 @@ class ShiftSwapRequestViewSet(viewsets.ModelViewSet):
     ).all()
     serializer_class = ShiftSwapRequestSerializer
     permission_classes = [IsAuthenticatedOrReadOnly]
+
+
+class RegisterView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = UserRegistrationSerializer(data=request.data)
+        if serializer.is_valid():
+            user = serializer.save()
+            user.token = generate_token()
+            user.save()
+            return Response({
+                "token": user.token,
+                "user_id": user.id,
+                "message": "Пользователь успешно создан"
+            }, status=status.HTTP_201_CREATED)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class LoginView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = LoginSerializer(data=request.data)
+        if serializer.is_valid():
+            login = serializer.validated_data['login']
+            password = serializer.validated_data['password']
+
+            user = authenticate(request, username=login, password=password)
+
+            if user is not None:
+                if not user.token:
+                    user.token = generate_token()
+                    user.save()
+
+                return Response({
+                    "token": user.token,
+                    "role": user.role,
+                    "user_id": user.id
+                })
+            else:
+                return Response({"error": "Неверный логин или пароль"}, status=status.HTTP_401_UNAUTHORIZED)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
