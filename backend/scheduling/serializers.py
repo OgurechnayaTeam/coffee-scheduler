@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from rest_framework.serializers import HiddenField, CurrentUserDefault
 
 from .models import (
     Attestation,
@@ -71,15 +72,30 @@ class ShiftHistorySerializer(serializers.ModelSerializer):
 
 
 class ShiftSwapRequestSerializer(serializers.ModelSerializer):
+    # ИСПРАВЛЕНО: requested_by берётся из токена автоматически, клиент не может подделать
+    requested_by = HiddenField(default=CurrentUserDefault())
+
     class Meta:
         model = ShiftSwapRequest
         fields = "__all__"
 
+
 class UserRegistrationSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ['fam', 'name', 'otch', 'login', 'password', 'role', 'phonenumber']
+        fields = ['login', 'fam', 'name', 'password', 'role']
         extra_kwargs = {'password': {'write_only': True}}
+
+    def create(self, validated_data):
+        user = User.objects.create_user(
+            login=validated_data['login'],
+            fam=validated_data['fam'],
+            name=validated_data['name'],
+            password=validated_data['password'],
+            role=validated_data.get('role', User.Role.EMPLOYEE)
+        )
+        return user
+
 
 class LoginSerializer(serializers.Serializer):
     login = serializers.CharField()

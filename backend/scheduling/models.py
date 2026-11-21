@@ -51,7 +51,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     objects = CustomUserManager()
 
     USERNAME_FIELD = 'login'
-    REQUIRED_FIELDS = ['fam', 'name']
+    REQUIRED_FIELDS = ['fam', 'name', 'otch']
 
     def __str__(self):
         parts = [self.fam, self.name, self.otch]
@@ -103,6 +103,9 @@ class Attestation(models.Model):
 
 class ShiftWish(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="wishes", verbose_name="Сотрудник")
+
+    shift = models.ForeignKey('Shift', on_delete=models.SET_NULL, null=True, blank=True,
+                              related_name="wishes", verbose_name="Связанная смена")
     leave_date = models.DateField("Дата пожелания", null=True, blank=True, help_text="Конкретная дата, если указано")
     period = models.DateField("Период (месяц)", null=True, blank=True,
                               help_text="Месяц, к которому относится пожелание")
@@ -129,7 +132,6 @@ class Shift(models.Model):
     create_user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,
                                     related_name="created_shifts", verbose_name="Кто создал")
 
-    # ИСПРАВЛЕНО: переименовано во избежание конфликта с логикой черновиков/публикаций
     is_published = models.BooleanField("Опубликовано", default=False)
 
     class Meta:

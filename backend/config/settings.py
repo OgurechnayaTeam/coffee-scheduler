@@ -62,6 +62,7 @@ if os.getenv("POSTGRES_HOST"):
             "PASSWORD": os.getenv("POSTGRES_PASSWORD", "coffee_scheduler_dev"),
             "HOST": os.getenv("POSTGRES_HOST", "db"),
             "PORT": os.getenv("POSTGRES_PORT", "5432"),
+            "OPTIONS": {"client_encoding": "UTF8"},
         }
     }
 else:
@@ -91,7 +92,7 @@ AUTH_USER_MODEL = "scheduling.User"
 
 REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticatedOrReadOnly"],
-    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",  # <-- ИСПРАВЛЕНО: вернули стандартный класс
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "scheduling.authentication.CustomTokenAuthentication",
     ],
@@ -106,6 +107,7 @@ SPECTACULAR_SETTINGS = {
     "TITLE": "Coffee Scheduler API",
     "DESCRIPTION": "API for managing users, shifts, and related scheduling records.",
     "VERSION": "1.0.0",
+    "DISABLE_PERMISSIONS_SCHEMA": True,  # <-- ИСПРАВЛЕНО: эта строка убирает {} и включает замок ВЕЗДЕ
     "COMPONENTS": {
         "securitySchemes": {
             "TokenAuth": {
