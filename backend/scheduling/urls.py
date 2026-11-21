@@ -29,7 +29,6 @@ router.register("shift-swap-requests", ShiftSwapRequestViewSet)
 urlpatterns = [
     path('register/', RegisterView.as_view(), name='register'),
     path('login/', LoginView.as_view(), name='login'),
-
+    path('auth/', include('rest_framework.urls')),
     path('', include(router.urls)),
 ]
-

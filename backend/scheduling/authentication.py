@@ -2,14 +2,21 @@ import secrets
 from django.contrib.auth.backends import BaseBackend
 from rest_framework.authentication import BaseAuthentication
 from rest_framework.exceptions import AuthenticationFailed
-from .modelsAnn import User
+from .models import User  # ← ИСПРАВЛЕНО: было .modelsAnn
 
 
 class CustomAuthBackend(BaseBackend):
-    def authenticate(self, request, username=None, password=None, **kwargs):
+    def authenticate(self, request, login=None, password=None, **kwargs):
+        # Совместимость: Django admin вызывает authenticate(username=...),
+        # а наш LoginView вызывает authenticate(login=...)
+        if login is None:
+            login = kwargs.get('username')
+        if login is None or password is None:
+            return None
+
         try:
-            user = User.objects.get(login=username)
-            if user.password == password:
+            user = User.objects.get(login=login)
+            if user.check_password(password):  # ← ИСПРАВЛЕНО: было == password
                 return user
         except User.DoesNotExist:
             return None
