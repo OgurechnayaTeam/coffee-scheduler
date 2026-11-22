@@ -1,26 +1,118 @@
 from rest_framework import serializers
-from .models import Branch, Employee, Shift
+from rest_framework.serializers import HiddenField, CurrentUserDefault
 
-class BranchSerializer(serializers.ModelSerializer):
+from .models import (
+    Attestation,
+    MedicalCheckup,
+    Notice,
+    Shift,
+    ShiftHistory,
+    ShiftSwapRequest,
+    ShiftVisit,
+    ShiftWish,
+    User,
+)
+
+
+class UserSerializer(serializers.ModelSerializer):
     class Meta:
-        model = Branch
+        model = User
+        exclude = ["password", "token"]
+
+
+class MedicalCheckupSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = MedicalCheckup
         fields = "__all__"
 
-class EmployeeSerializer(serializers.ModelSerializer):
-    display_name = serializers.SerializerMethodField()
+
+class AttestationSerializer(serializers.ModelSerializer):
     class Meta:
-        model = Employee
-        fields = ["id","user","display_name","branch","role","phone"]
-    def get_display_name(self,obj): return str(obj)
+        model = Attestation
+        fields = "__all__"
+
+
+class ShiftWishSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ShiftWish
+        fields = "__all__"
+
 
 class ShiftSerializer(serializers.ModelSerializer):
-    employee_name = serializers.SerializerMethodField()
     class Meta:
         model = Shift
-        fields = ["id","branch","employee","employee_name","starts_at","ends_at","notes","is_published","created_at"]
-    def get_employee_name(self,obj): return str(obj.employee)
-    def validate(self,attrs):
-        start=attrs.get("starts_at",getattr(self.instance,"starts_at",None))
-        end=attrs.get("ends_at",getattr(self.instance,"ends_at",None))
-        if start and end and end<=start: raise serializers.ValidationError("Shift end must be after its start.")
+        fields = "__all__"
+
+    def validate(self, attrs):
+        start = attrs.get("dbegin", getattr(self.instance, "dbegin", None))
+        end = attrs.get("dend", getattr(self.instance, "dend", None))
+        if start and end and end <= start:
+            raise serializers.ValidationError(
+                "Конец смены должен быть позже начала."
+            )
         return attrs
+
+
+class NoticeSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Notice
+        fields = "__all__"
+
+
+class ShiftVisitSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ShiftVisit
+        fields = "__all__"
+
+
+class ShiftHistorySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ShiftHistory
+        fields = "__all__"
+
+
+class ShiftSwapRequestSerializer(serializers.ModelSerializer):
+    # ИСПРАВЛЕНО: requested_by берётся из токена автоматически, клиент не может подделать
+    requested_by = HiddenField(default=CurrentUserDefault())
+
+    class Meta:
+        model = ShiftSwapRequest
+        fields = "__all__"
+
+
+class UserRegistrationSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ['login', 'fam', 'name', 'password', 'role']
+        extra_kwargs = {'password': {'write_only': True}}
+
+    def create(self, validated_data):
+        user = User.objects.create_user(
+            login=validated_data['login'],
+            fam=validated_data['fam'],
+            name=validated_data['name'],
+            password=validated_data['password'],
+            role=validated_data.get('role', User.Role.EMPLOYEE)
+        )
+        return user
+
+
+class LoginSerializer(serializers.Serializer):
+    login = serializers.CharField()
+    password = serializers.CharField()
+
+
+class RegistrationResponseSerializer(serializers.Serializer):
+    token = serializers.CharField()
+    user_id = serializers.IntegerField()
+    message = serializers.CharField()
+
+
+class LoginResponseSerializer(serializers.Serializer):
+    token = serializers.CharField()
+    role = serializers.CharField()
+    user_id = serializers.IntegerField()
+
+
+class AuthenticationErrorSerializer(serializers.Serializer):
+    error = serializers.CharField()
