@@ -107,16 +107,4 @@ SPECTACULAR_SETTINGS = {
     "TITLE": "Coffee Scheduler API",
     "DESCRIPTION": "API for managing users, shifts, and related scheduling records.",
     "VERSION": "1.0.0",
-    "DISABLE_PERMISSIONS_SCHEMA": True,  # <-- ИСПРАВЛЕНО: эта строка убирает {} и включает замок ВЕЗДЕ
-    "COMPONENTS": {
-        "securitySchemes": {
-            "TokenAuth": {
-                "type": "apiKey",
-                "in": "header",
-                "name": "Authorization",
-                "description": "Введите 'Token <ваш_токен>'",
-            }
-        }
-    },
-    "SECURITY": [{"TokenAuth": []}],
 }

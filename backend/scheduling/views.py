@@ -17,7 +17,8 @@ from .serializers import (
     AttestationSerializer, MedicalCheckupSerializer, NoticeSerializer,
     ShiftHistorySerializer, ShiftSerializer, ShiftSwapRequestSerializer,
     ShiftVisitSerializer, ShiftWishSerializer, UserSerializer,
-    UserRegistrationSerializer, LoginSerializer,
+    UserRegistrationSerializer, LoginSerializer, RegistrationResponseSerializer,
+    LoginResponseSerializer, AuthenticationErrorSerializer,
 )
 from .authentication import generate_token
 
@@ -31,7 +32,10 @@ class UserViewSet(viewsets.ModelViewSet):
 class RegisterView(APIView):
     permission_classes = [AllowAny]
 
-    @extend_schema(request=UserRegistrationSerializer)
+    @extend_schema(
+        request=UserRegistrationSerializer,
+        responses={201: RegistrationResponseSerializer, 400: None},
+    )
     def post(self, request):
         serializer = UserRegistrationSerializer(data=request.data)
         if serializer.is_valid():
@@ -47,7 +51,10 @@ class RegisterView(APIView):
 class LoginView(APIView):
     permission_classes = [AllowAny]
 
-    @extend_schema(request=LoginSerializer)
+    @extend_schema(
+        request=LoginSerializer,
+        responses={200: LoginResponseSerializer, 401: AuthenticationErrorSerializer, 400: None},
+    )
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
         if serializer.is_valid():

@@ -100,3 +100,19 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
 class LoginSerializer(serializers.Serializer):
     login = serializers.CharField()
     password = serializers.CharField()
+
+
+class RegistrationResponseSerializer(serializers.Serializer):
+    token = serializers.CharField()
+    user_id = serializers.IntegerField()
+    message = serializers.CharField()
+
+
+class LoginResponseSerializer(serializers.Serializer):
+    token = serializers.CharField()
+    role = serializers.CharField()
+    user_id = serializers.IntegerField()
+
+
+class AuthenticationErrorSerializer(serializers.Serializer):
+    error = serializers.CharField()
