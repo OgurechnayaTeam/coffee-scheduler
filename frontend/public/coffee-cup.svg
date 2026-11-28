@@ -1,0 +1,45 @@
+
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="60"
+     height="67"
+     viewBox="0 0 60 67"
+     fill="none">
+
+    <path
+            d="M11 18
+           C6 18 5 14 7 11
+           C9 8 12 8 15 8
+           C16 3 20 2 24 2
+           H36
+           C41 2 44 4 45 8
+           C50 8 54 11 54 15
+           C54 18 52 20 49 20
+           H11 Z"
+            stroke="white"
+            stroke-width="5"
+            stroke-linejoin="round"
+    />
+
+    <path
+            d="M9 20
+           L13 53
+           C14 61 19 65 27 65
+           H33
+           C41 65 46 61 47 53
+           L51 20"
+            stroke="white"
+            stroke-width="5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+    />
+
+    <ellipse
+            cx="30"
+            cy="43"
+            rx="7"
+            ry="12"
+            stroke="white"
+            stroke-width="5"
+    />
+
+</svg>

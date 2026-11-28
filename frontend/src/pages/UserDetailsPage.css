@@ -1,0 +1,145 @@
+
+.user-details-page {
+    flex: 1;
+    min-width: 0;
+    padding: 0 30px 30px;
+    color: white;
+    font-family: Arial, sans-serif;
+}
+
+.user-details-header {
+    padding: 28px 0 12px;
+}
+
+.user-details-header h1 {
+    margin: 0 0 14px;
+    font-size: 28px;
+    font-weight: 400;
+}
+
+.user-details-header button {
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: white;
+    font-size: 17px;
+    cursor: pointer;
+}
+
+.user-details-card {
+    box-sizing: border-box;
+    width: min(835px, 100%);
+    margin: 0 auto;
+    padding: 42px 44px 36px;
+    border-radius: 44px;
+    background: #f0f0f2;
+    color: #62574f;
+    box-shadow: 0 15px 25px rgba(0,0,0,0.15);
+}
+
+.user-details-person {
+    display: flex;
+    align-items: center;
+    gap: 40px;
+    margin-bottom: 44px;
+}
+
+.user-details-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 80px;
+    height: 80px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: #dad7d5;
+    color: #b1a18d;
+    font-size: 26px;
+    font-weight: bold;
+}
+
+.user-details-person h2 {
+    margin: 0 0 10px;
+    font-size: 23px;
+}
+
+.user-details-person p {
+    margin: 0;
+    font-size: 19px;
+}
+
+.user-details-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    max-width: 350px;
+}
+
+.user-details-fields label,
+.user-details-credentials label {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    color: #b1a18d;
+    font-size: 18px;
+    font-weight: bold;
+}
+
+.user-details-fields input,
+.user-details-fields select,
+.user-details-credentials input {
+    box-sizing: border-box;
+    width: 100%;
+    height: 40px;
+    padding: 5px 12px;
+    border: 1px solid #b1a18d;
+    border-radius: 20px;
+    background: transparent;
+    color: #62574f;
+    font: inherit;
+    font-size: 17px;
+    font-weight: 400;
+}
+
+.user-details-credentials {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 48px;
+    margin-top: 24px;
+}
+
+.user-details-buttons {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 40px;
+}
+
+.user-details-buttons button {
+    min-width: 185px;
+    padding: 10px 24px;
+    border: none;
+    border-radius: 30px;
+    background: #91a4ce;
+    color: white;
+    font-size: 18px;
+    cursor: pointer;
+}
+
+.user-details-buttons button:hover {
+    background: #7e93bf;
+}
+
+@media (max-width: 700px) {
+    .user-details-card {
+        padding: 24px;
+    }
+
+    .user-details-credentials {
+        grid-template-columns: 1fr;
+        gap: 20px;
+    }
+
+    .user-details-buttons button {
+        min-width: 120px;
+    }
+}

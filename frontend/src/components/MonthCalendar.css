@@ -1,0 +1,193 @@
+
+.month-calendar {
+    color: white;
+}
+
+.month-calendar-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+}
+
+.month-calendar-header h2 {
+    margin: 0;
+    font-size: 21px;
+    font-weight: 400;
+    text-transform: capitalize;
+}
+
+.month-calendar-header button {
+    width: 28px;
+    height: 28px;
+    margin-left: 12px;
+    border: none;
+    border-radius: 50%;
+    background: #91a4ce;
+    color: white;
+    font-size: 24px;
+    cursor: pointer;
+}
+
+.month-calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 10px 2px;
+    text-align: center;
+    align-items: center;
+}
+
+.weekday {
+    font-size: 15px;
+}
+
+.calendar-day {
+    width: 100%;
+    min-width: 0;
+    height: 28px;
+    border: none;
+    border-radius: 20px;
+    background: transparent;
+    color: white;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.calendar-day:hover {
+    background: #91a4ce;
+}
+
+.calendar-day.selected-week {
+    background: #91a4ce;
+    border-radius: 0;
+}
+
+.calendar-day.selected-week:hover {
+    background: #8195c3;
+}
+
+
+.month-calendar-header > div {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.month-calendar-header button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 32px;
+    height: 32px;
+    padding: 0;
+
+    border: none;
+    border-radius: 50%;
+
+    background: #91a4ce;
+    color: white;
+
+    font-size: 22px;
+    font-weight: 400;
+    line-height: 1;
+
+    cursor: pointer;
+}
+
+.month-calendar-header button:hover {
+    background: #748bbd;
+}
+
+
+/* Дни календаря */
+
+
+/* Убираем расстояния между днями */
+
+.month-calendar-grid {
+    column-gap: 0;
+    row-gap: 4px;
+}
+
+/* Обычные дни */
+
+.month-calendar-grid .calendar-day {
+    margin: 0;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+/* Голубая полоса выбранной недели */
+
+.month-calendar-grid .calendar-day.selected-week {
+    background: #b5bfd9;
+    color: white;
+}
+
+
+/* Непрерывная полоса недели */
+.month-calendar-grid {
+    column-gap: 0;
+    row-gap: 4px;
+}
+
+.month-calendar-grid .calendar-day {
+    position: relative;
+    margin: 0;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    isolation: isolate;
+}
+
+/* Светло-голубая полоса */
+.month-calendar-grid .calendar-day.selected-week {
+    background: #b5bfd9;
+    color: white;
+}
+
+/* Закругления всей полосы */
+
+/* Начало выбранной недели */
+.month-calendar-grid .calendar-day.selected-week.week-start {
+    border-radius: 0;
+    background: linear-gradient(
+            to right,
+            transparent 50%,
+            #b5bfd9 50%
+    );
+}
+
+/* Конец выбранной недели */
+.month-calendar-grid .calendar-day.selected-week.week-end {
+    border-radius: 0;
+    background: linear-gradient(
+            to right,
+            #b5bfd9 50%,
+            transparent 50%
+    );
+}
+
+
+/* Круглые окончания */
+.month-calendar-grid .calendar-day.selected-week.week-start::before,
+.month-calendar-grid .calendar-day.selected-week.week-end::before {
+    content: "";
+    position: absolute;
+    width: 140cqh;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: #91a4ce;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: -1;
+}
+
+/* Высота ячейки для правильного размера круга */
+.month-calendar-grid .calendar-day {
+    container-type: size;
+}
+

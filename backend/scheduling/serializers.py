@@ -1,3 +1,6 @@
+from copy import copy
+
+from django.core.exceptions import ValidationError as ModelValidationError
 from rest_framework import serializers
 from rest_framework.serializers import HiddenField, CurrentUserDefault
 
@@ -18,6 +21,8 @@ class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         exclude = ["password", "token"]
+        read_only_fields = ["is_staff", "is_superuser", "groups", "user_permissions"]
+        extra_kwargs = {"role": {"allow_null": False}}
 
 
 class MedicalCheckupSerializer(serializers.ModelSerializer):
@@ -44,12 +49,13 @@ class ShiftSerializer(serializers.ModelSerializer):
         fields = "__all__"
 
     def validate(self, attrs):
-        start = attrs.get("dbegin", getattr(self.instance, "dbegin", None))
-        end = attrs.get("dend", getattr(self.instance, "dend", None))
-        if start and end and end <= start:
-            raise serializers.ValidationError(
-                "Конец смены должен быть позже начала."
-            )
+        shift = copy(self.instance) if self.instance is not None else Shift()
+        for field, value in attrs.items():
+            setattr(shift, field, value)
+        try:
+            shift.clean()
+        except ModelValidationError as error:
+            raise serializers.ValidationError(error.messages) from error
         return attrs
 
 
@@ -84,7 +90,7 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = ['login', 'fam', 'name', 'password', 'role']
-        extra_kwargs = {'password': {'write_only': True}}
+        extra_kwargs = {'password': {'write_only': True}, 'role': {'allow_null': False}}
 
     def create(self, validated_data):
         user = User.objects.create_user(
