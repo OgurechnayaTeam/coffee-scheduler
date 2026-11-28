@@ -9,14 +9,17 @@ import "./pages/SchedulePage.css";
 type Page = "schedule" | "users";
 
 export default function App() {
-    const [isLoggedIn, setIsLoggedIn] = useState(false);
+    const [isLoggedIn, setIsLoggedIn] = useState(() => Boolean(sessionStorage.getItem("schedulerToken")));
     const [currentPage, setCurrentPage] = useState<Page>("schedule");
 
     // Если пользователь не авторизован
     if (!isLoggedIn) {
         return (
             <LoginPage
-                onLogin={() => setIsLoggedIn(true)}
+                onLogin={(token) => {
+                    sessionStorage.setItem("schedulerToken", token);
+                    setIsLoggedIn(true);
+                }}
             />
         );
     }
@@ -27,6 +30,11 @@ export default function App() {
             <Sidebar
                 currentPage={currentPage}
                 onNavigate={setCurrentPage}
+                onLogout={() => {
+                    sessionStorage.removeItem("schedulerToken");
+                    setIsLoggedIn(false);
+                    setCurrentPage("schedule");
+                }}
             />
 
             {currentPage === "users" ? (

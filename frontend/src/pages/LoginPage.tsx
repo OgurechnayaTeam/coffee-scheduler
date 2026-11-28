@@ -3,23 +3,39 @@ import { useState, type FormEvent } from "react";
 import "./LoginPage.css";
 
 type LoginPageProps = {
-    onLogin: () => void;
+    onLogin: (token: string) => void;
 };
 
 export default function LoginPage({ onLogin }: LoginPageProps) {
     const [login, setLogin] = useState("");
     const [password, setPassword] = useState("");
     const [message, setMessage] = useState("");
-    const [showErrorModal, setShowErrorModal] = useState(false); // Не правильные данные // 
+    const [pending, setPending] = useState(false);
 
-    function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-
-        if (login === "admin" && password === "1234") {
-            setShowErrorModal(false);
-            onLogin();
-        } else {
-            setShowErrorModal(true);
+        if (pending) return;
+        setPending(true);
+        setMessage("");
+        try {
+            const base = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api";
+            const response = await fetch(base.replace(/\/$/, "") + "/login/", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ login, password }),
+            });
+            if (response.status === 401) {
+                setMessage("Неверный логин или пароль.");
+                return;
+            }
+            if (!response.ok) throw new Error();
+            const data = await response.json();
+            if (typeof data.token !== "string" || !data.token) throw new Error();
+            onLogin(data.token);
+        } catch {
+            setMessage("Не удалось выполнить вход. Проверьте соединение и попробуйте ещё раз.");
+        } finally {
+            setPending(false);
         }
     }
 
@@ -34,6 +50,7 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
                         type="text"
                         placeholder="Логин"
                         aria-label="Логин"
+                        required
                         autoComplete="username"
                         value={login}
                         onChange={(event) => setLogin(event.target.value)}
@@ -44,6 +61,7 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
                             type="password"
                             placeholder="Пароль"
                             aria-label="Пароль"
+                            required
                             autoComplete="current-password"
                             value={password}
                             onChange={(event) => setPassword(event.target.value)}
@@ -60,7 +78,7 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
                 </div>
 
                 <div className="login-actions">
-                    <button type="submit">Войти</button>
+                    <button type="submit" disabled={pending}>{pending ? "Вход…" : "Войти"}</button>
                     <button
                         type="button"
                         className="forgot-password"
@@ -71,33 +89,7 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
                         Забыли пароль ?
                     </button>
 
-                    {showErrorModal && (
-                        <div className="login-modal-overlay">
-                            <div
-                                className="login-error-modal"
-                                role="alertdialog"
-                                aria-modal="true"
-                                aria-labelledby="login-error-title"
-                            >
-                                <p id="login-error-title">
-                                    Если вы забыли данные от вашей учетной записи,
-                                    нужно обратиться к управляющему для восстановления
-                                    доступа учетной записи.
-                                    <br />
-                                    Управляющий: Иванов Иван Иванович
-                                    <br />
-                                    Контакты: +7 900-000-00-00
-                                </p>
 
-                                <button
-                                    type="button"
-                                    onClick={() => setShowErrorModal(false)}
-                                >
-                                    Ок
-                                </button>
-                            </div>
-                        </div>
-                    )}
                 </div>
 
                 {message && (

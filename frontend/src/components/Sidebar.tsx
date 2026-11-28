@@ -1,12 +1,14 @@
 
 type SidebarProps = {
     currentPage: "schedule" | "users";
+    onLogout: () => void;
     onNavigate: (page: "schedule" | "users") => void;
 };
 
 export default function Sidebar({
                                     currentPage,
-                                    onNavigate
+                                    onNavigate,
+                                    onLogout
                                 }: SidebarProps) {
     return (
         <aside className="schedule-sidebar">
@@ -52,7 +54,7 @@ export default function Sidebar({
                 />
             </button>
 
-            <button className="sidebar-button logout" aria-label="Выход">
+            <button onClick={onLogout} className="sidebar-button logout" aria-label="Выход">
                 <img
                     src="/exit.svg"
                     alt=""

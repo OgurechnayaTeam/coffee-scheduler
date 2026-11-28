@@ -1,4 +1,5 @@
 from django.db import models
+from django.utils import timezone
 from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin, BaseUserManager
 from django.core.exceptions import ValidationError
 
@@ -13,18 +14,17 @@ class CustomUserManager(BaseUserManager):
         user.save(using=self._db)
         return user
 
-    def create_superuser(self, login, fam, name, password=None, **extra_fields):
+    def create_superuser(self, login, password=None, **extra_fields):
         extra_fields.setdefault('is_staff', True)
         extra_fields.setdefault('is_superuser', True)
         extra_fields.setdefault('is_active', True)
-        extra_fields.setdefault('role', User.Role.MANAGER)
 
         if extra_fields.get('is_staff') is not True:
             raise ValueError('Суперпользователь должен иметь is_staff=True.')
         if extra_fields.get('is_superuser') is not True:
             raise ValueError('Суперпользователь должен иметь is_superuser=True.')
 
-        return self.create_user(login, fam, name, password, **extra_fields)
+        return AdminUser.objects.db_manager(self._db).create_user(login, password, **extra_fields)
 
 
 class User(AbstractBaseUser, PermissionsMixin):
@@ -39,9 +39,9 @@ class User(AbstractBaseUser, PermissionsMixin):
     login = models.CharField("Логин", max_length=50, unique=True)
 
     birthday = models.DateField("Дата рождения", null=True, blank=True)
-    dbegin = models.DateTimeField("Дата начала работы", auto_now_add=True)
+    dbegin = models.DateTimeField("Дата начала работы", default=timezone.now, null=True, editable=False)
     dend = models.DateTimeField("Дата окончания работы", null=True, blank=True)
-    role = models.IntegerField("Роль", choices=Role.choices, default=Role.EMPLOYEE)
+    role = models.IntegerField("Роль", choices=Role.choices, default=Role.EMPLOYEE, null=True)
     phonenumber = models.CharField("Телефон", max_length=12, blank=True)
     token = models.CharField("Токен", max_length=64, blank=True, null=True, unique=True)
 
@@ -51,14 +51,51 @@ class User(AbstractBaseUser, PermissionsMixin):
     objects = CustomUserManager()
 
     USERNAME_FIELD = 'login'
-    REQUIRED_FIELDS = ['fam', 'name', 'otch']
+    REQUIRED_FIELDS = []
 
     def __str__(self):
         parts = [self.fam, self.name, self.otch]
-        return " ".join(part for part in parts if part).strip()
+        return " ".join(part for part in parts if part).strip() or self.login
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(role__isnull=False) | models.Q(is_staff=True),
+                                   name="admin_only_account_requires_staff"),
+        ]
+
+    def clean_fields(self, exclude=None):
+        excluded = set(exclude or ())
+        if self.role is None and self.is_staff:
+            excluded.update(field for field in ("fam", "name", "role", "dbegin")
+                            if getattr(self, field) in (None, ""))
+        super().clean_fields(exclude=excluded)
 
     def get_full_name(self):
         return self.__str__()
+
+
+class AdminUserManager(CustomUserManager):
+    def get_queryset(self):
+        return super().get_queryset().filter(role__isnull=True)
+
+    def create_user(self, login, password=None, **extra_fields):
+        return super().create_user(login, password=password, fam=extra_fields.pop('fam', ''),
+                                   name=extra_fields.pop('name', ''), **extra_fields)
+
+
+class AdminUser(User):
+    objects = AdminUserManager()
+
+    class Meta:
+        proxy = True
+        verbose_name = "Администратор"
+        verbose_name_plural = "Администраторы"
+
+    def __init__(self, *args, **kwargs):
+        if not args:
+            kwargs.update(role=None, is_staff=True, dbegin=None)
+        super().__init__(*args, **kwargs)
+
 
 
 class MedicalCheckup(models.Model):
@@ -68,7 +105,7 @@ class MedicalCheckup(models.Model):
         FAILED = "failed", "Не пройден"
         EXPIRED = "expired", "Просрочен"
 
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="medical_checkups", verbose_name="Сотрудник")
+    user = models.ForeignKey(User, limit_choices_to={"role__isnull": False}, on_delete=models.CASCADE, related_name="medical_checkups", verbose_name="Сотрудник")
     date_med = models.DateField("Дата медосмотра")
     status = models.CharField("Статус", max_length=20, choices=Status.choices, default=Status.SCHEDULED)
 
@@ -88,7 +125,7 @@ class Attestation(models.Model):
         FAILED = "failed", "Не сдана"
         EXPIRED = "expired", "Просрочена"
 
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="attestations", verbose_name="Сотрудник")
+    user = models.ForeignKey(User, limit_choices_to={"role__isnull": False}, on_delete=models.CASCADE, related_name="attestations", verbose_name="Сотрудник")
     date_attest = models.DateField("Дата аттестации")
     status = models.CharField("Статус", max_length=20, choices=Status.choices, default=Status.SCHEDULED)
 
@@ -102,7 +139,7 @@ class Attestation(models.Model):
 
 
 class ShiftWish(models.Model):
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="wishes", verbose_name="Сотрудник")
+    user = models.ForeignKey(User, limit_choices_to={"role__isnull": False}, on_delete=models.CASCADE, related_name="wishes", verbose_name="Сотрудник")
 
     shift = models.ForeignKey('Shift', on_delete=models.SET_NULL, null=True, blank=True,
                               related_name="wishes", verbose_name="Связанная смена")
@@ -124,12 +161,12 @@ class ShiftWish(models.Model):
 
 class Shift(models.Model):
     date_shift = models.DateField("Дата смены")
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="shifts", verbose_name="Сотрудник")
+    user = models.ForeignKey(User, limit_choices_to={"role__isnull": False}, on_delete=models.CASCADE, related_name="shifts", verbose_name="Сотрудник")
     dbegin = models.DateTimeField("Начало смены")
     dend = models.DateTimeField("Конец смены")
     check_user = models.BooleanField("Принято сотрудником", default=False)
     created_at = models.DateTimeField("Дата создания", auto_now_add=True)
-    create_user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,
+    create_user = models.ForeignKey(User, limit_choices_to={"role__isnull": False}, on_delete=models.SET_NULL, null=True, blank=True,
                                     related_name="created_shifts", verbose_name="Кто создал")
 
     is_published = models.BooleanField("Опубликовано", default=False)
@@ -141,10 +178,12 @@ class Shift(models.Model):
         indexes = [models.Index(fields=["user", "date_shift"])]
 
     def clean(self):
+        if self.dbegin is None or self.dend is None:
+            return
         if self.dend <= self.dbegin:
             raise ValidationError("Конец смены должен быть позже начала.")
         if self.user_id and Shift.objects.filter(
-                user=self.user, dbegin__lt=self.dend, dend__gt=self.dbegin
+                user_id=self.user_id, dbegin__lt=self.dend, dend__gt=self.dbegin
         ).exclude(pk=self.pk).exists():
             raise ValidationError("У сотрудника уже есть смена в это время.")
 
@@ -157,8 +196,8 @@ class Notice(models.Model):
     text = models.TextField("Текст", max_length=1000)
     shift = models.ForeignKey(Shift, on_delete=models.CASCADE, related_name="notices", verbose_name="Связанная смена",
                               null=True, blank=True)
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="notices", verbose_name="Получатель")
-    create_user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="sent_notices",
+    user = models.ForeignKey(User, limit_choices_to={"role__isnull": False}, on_delete=models.CASCADE, related_name="notices", verbose_name="Получатель")
+    create_user = models.ForeignKey(User, limit_choices_to={"role__isnull": False}, on_delete=models.SET_NULL, null=True, blank=True, related_name="sent_notices",
                                     verbose_name="Отправитель")
     created_at = models.DateTimeField("Дата создания", auto_now_add=True)
     status = models.BooleanField("Прочитано", default=False)
@@ -174,7 +213,7 @@ class Notice(models.Model):
 
 class ShiftVisit(models.Model):
     shift = models.ForeignKey(Shift, on_delete=models.CASCADE, related_name="visits", verbose_name="Смена")
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="visits", verbose_name="Сотрудник")
+    user = models.ForeignKey(User, limit_choices_to={"role__isnull": False}, on_delete=models.CASCADE, related_name="visits", verbose_name="Сотрудник")
     dbegin = models.DateTimeField("Фактическое начало", auto_now_add=True)
     dend = models.DateTimeField("Фактическое окончание", null=True, blank=True)
 
@@ -204,7 +243,7 @@ class ShiftHistory(models.Model):
 
     shift = models.ForeignKey(Shift, on_delete=models.CASCADE, related_name="history", verbose_name="Смена")
     action = models.CharField("Действие", max_length=20, choices=ActionType.choices)
-    changed_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name="shift_history_actions",
+    changed_by = models.ForeignKey(User, limit_choices_to={"role__isnull": False}, on_delete=models.SET_NULL, null=True, related_name="shift_history_actions",
                                    verbose_name="Кто изменил")
     old_data = models.JSONField("Старые данные", null=True, blank=True)
     new_data = models.JSONField("Новые данные", null=True, blank=True)
@@ -227,9 +266,9 @@ class ShiftSwapRequest(models.Model):
 
     shift = models.ForeignKey(Shift, on_delete=models.CASCADE, related_name="swap_requests",
                               verbose_name="Исходная смена")
-    requested_by = models.ForeignKey(User, on_delete=models.CASCADE, related_name="swap_requests_initiated",
+    requested_by = models.ForeignKey(User, limit_choices_to={"role__isnull": False}, on_delete=models.CASCADE, related_name="swap_requests_initiated",
                                      verbose_name="Инициатор")
-    offered_to = models.ForeignKey(User, on_delete=models.CASCADE, related_name="swap_requests_received",
+    offered_to = models.ForeignKey(User, limit_choices_to={"role__isnull": False}, on_delete=models.CASCADE, related_name="swap_requests_received",
                                    verbose_name="Предложено")
     status = models.CharField("Статус", max_length=20, choices=Status.choices, default=Status.PENDING)
     created_at = models.DateTimeField("Дата создания", auto_now_add=True)

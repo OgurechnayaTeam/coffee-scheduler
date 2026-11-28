@@ -24,7 +24,7 @@ from .authentication import generate_token
 
 
 class UserViewSet(viewsets.ModelViewSet):
-    queryset = User.objects.all()
+    queryset = User.objects.filter(role__isnull=False)
     serializer_class = UserSerializer
     permission_classes = [IsAuthenticatedOrReadOnly]
 
@@ -64,7 +64,7 @@ class LoginView(APIView):
             # ИСПРАВЛЕНО: передаём именно 'login', так как USERNAME_FIELD = 'login'
             user = authenticate(request, login=login, password=password)
 
-            if user is not None:
+            if user is not None and user.role is not None:
                 if not user.token:
                     user.token = generate_token()
                     user.save()

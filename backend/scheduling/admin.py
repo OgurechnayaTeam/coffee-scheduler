@@ -1,13 +1,16 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from .models import (
-    User, MedicalCheckup, Attestation, ShiftWish, Shift,
+    AdminUser, User, MedicalCheckup, Attestation, ShiftWish, Shift,
     Notice, ShiftVisit, ShiftHistory, ShiftSwapRequest,
 )
 
 
 @admin.register(User)
 class UserAdmin(BaseUserAdmin):
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(role__isnull=False)
+
     list_display = ('fam', 'name', 'otch', 'phonenumber', 'login', 'role', 'is_active')
     list_filter = ('role', 'is_active')
     search_fields = ('fam', 'name', 'otch', 'login', 'phonenumber')
@@ -26,6 +29,19 @@ class UserAdmin(BaseUserAdmin):
             'fields': ('login', 'fam', 'name', 'otch', 'phonenumber', 'role', 'password1', 'password2'),
         }),
     )
+
+
+@admin.register(AdminUser)
+class AdminAccountAdmin(BaseUserAdmin):
+    list_display = ('login', 'is_active', 'is_superuser')
+    list_filter = ('is_active', 'is_superuser')
+    ordering = ('login',)
+    search_fields = ('login',)
+    fieldsets = (
+        (None, {'fields': ('login', 'password')}),
+        ('Права', {'fields': ('is_active', 'is_superuser', 'groups', 'user_permissions')}),
+    )
+    add_fieldsets = ((None, {'fields': ('login', 'password1', 'password2')}),)
 
 
 @admin.register(MedicalCheckup)
