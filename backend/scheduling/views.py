@@ -61,7 +61,6 @@ class LoginView(APIView):
             login = serializer.validated_data['login']
             password = serializer.validated_data['password']
 
-            # ИСПРАВЛЕНО: передаём именно 'login', так как USERNAME_FIELD = 'login'
             user = authenticate(request, login=login, password=password)
 
             if user is not None and user.role is not None:
@@ -107,10 +106,66 @@ class ShiftViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['post'])
     def publish_all(self, request):
-        # ИСПРАВЛЕНО: используем is_published вместо status
         drafts = Shift.objects.filter(is_published=False)
         drafts.update(is_published=True)
         return Response({"message": f"Опубликовано {drafts.count()} смен"})
+
+    # ========================================================================
+    # НОВЫЙ ФУНКЦИОНАЛ: Принятие смены сотрудником
+    # ========================================================================
+    @extend_schema(
+        summary="Принять смену",
+        description="Сотрудник подтверждает, что принял назначенную ему смену.",
+        responses={200: None, 403: None, 404: None}
+    )
+    @action(detail=True, methods=['post'], permission_classes=[IsAuthenticated])
+    def accept(self, request, pk=None):
+        """
+        Эндпоинт: POST /api/shifts/{id}/accept/
+        Позволяет сотруднику принять свою смену.
+        """
+        shift = self.get_object()
+        user = request.user
+
+        # 1. Проверка безопасности: сотрудник может принять только свою смену
+        if shift.user != user:
+            return Response(
+                {"error": "Вы можете принять только свою собственную смену."},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        # 2. Проверка на повторное действие (идемпотентность)
+        if shift.check_user:
+            return Response(
+                {"message": "Эта смена уже была принята ранее."},
+                status=status.HTTP_200_OK
+            )
+
+        # 3. Сохраняем старое состояние для истории
+        old_data = {"check_user": shift.check_user}
+
+        # 4. Обновляем поле
+        shift.check_user = True
+        shift.save()
+
+        # 5. Фиксируем действие в истории изменений (аудит)
+        ShiftHistory.objects.create(
+            shift=shift,
+            action=ShiftHistory.ActionType.UPDATED,
+            changed_by=user,
+            old_data=old_data,
+            new_data={"check_user": True}
+        )
+
+        return Response(
+            {
+                "message": "Смена успешно принята",
+                "shift_id": shift.id,
+                "check_user": shift.check_user
+            },
+            status=status.HTTP_200_OK
+        )
+    # ========================================================================
 
 
 class ShiftVisitViewSet(viewsets.ModelViewSet):
@@ -123,7 +178,6 @@ class ShiftVisitViewSet(viewsets.ModelViewSet):
         user = request.user
         today = timezone.now().date()
 
-        # ИСПРАВЛЕНО: более надёжная проверка, отмечался ли пользователь сегодня
         has_visit_today = ShiftVisit.objects.filter(user=user, shift__date_shift=today).exists()
         if has_visit_today:
             return Response({"error": "Вы уже отметились на смене сегодня."}, status=status.HTTP_400_BAD_REQUEST)
@@ -216,3 +270,4 @@ class NoticeViewSet(viewsets.ModelViewSet):
 class ShiftHistoryViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = ShiftHistory.objects.select_related("shift", "changed_by").all()
     serializer_class = ShiftHistorySerializer
+    permission_classes = [IsAuthenticatedOrReadOnly]
