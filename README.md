@@ -4,7 +4,7 @@
 
 A demo app for exploring how a small café chain could plan and view staff shifts.
 
-**[Инструкция по запуску и использованию](USAGE.ru.md)** · [Run with Docker](#run-with-docker)
+**[Инструкция по запуску и использованию](USAGE.ru.md)** · [Latest stable release](https://github.com/OgurechnayaTeam/coffee-scheduler/releases/latest) · [Run with Docker](#run-with-docker)
 
 ## Stack
 - Backend: Python 3.12, Django 5.2, Django REST Framework
@@ -16,6 +16,9 @@ A demo app for exploring how a small café chain could plan and view staff shift
 Manager and employee roles; branches and employees; weekly shift creation, editing and publishing; employee schedule view; availability requests; shift swaps with manager approval; overlapping-shift validation.
 
 ## Run with Docker
+
+Download `coffee-scheduler-sources.zip` from **Assets** on the [latest stable release](https://github.com/OgurechnayaTeam/coffee-scheduler/releases/latest) page. Extract the ZIP and open a terminal in the `coffee-scheduler` folder. You can run the app directly from that folder without cloning the repository.
+
 1. Copy `.env.example` to `.env` and set `DJANGO_SUPERUSER_PASSWORD` to a private password.
 2. Run `docker compose up --build`. The backend waits for PostgreSQL, applies migrations, and creates the administrator.
 3. Open the frontend at http://localhost:5173 and sign in to Django admin at http://localhost:8000/admin/ with `DJANGO_SUPERUSER_LOGIN` (default `admin`) and your configured password.
