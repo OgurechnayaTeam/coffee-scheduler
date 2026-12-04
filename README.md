@@ -1,6 +1,10 @@
-# Coffee Scheduler
+# ☕ Coffee Scheduler
 
-A six-week student project: a demo staff-scheduling service for a small cafe chain.
+**A six-week student project in full-stack web development**
+
+A demo app for exploring how a small café chain could plan and view staff shifts.
+
+**[Инструкция по запуску и использованию](USAGE.ru.md)** · [Run with Docker](#run-with-docker)
 
 ## Stack
 - Backend: Python 3.12, Django 5.2, Django REST Framework
