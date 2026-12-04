@@ -2,6 +2,10 @@
 
 Coffee Scheduler — учебный проект для демонстрации расписания смен в небольшой сети кофеен.
 
+## Скачивание проекта
+
+На странице [Releases](https://github.com/OgurechnayaTeam/coffee-scheduler/releases) откройте нужный релиз. В разделе **Assets** скачайте `coffee-scheduler-sources.zip`, распакуйте архив и откройте терминал в папке `coffee-scheduler`. В ней находятся `docker-compose.yml` и `.env.example`. Git для запуска не нужен.
+
 ## Запуск через Docker Compose
 
 1. Установите Docker с плагином Compose и запустите Docker. Проверьте установку командой `docker compose version`.

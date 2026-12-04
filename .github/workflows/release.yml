@@ -1,0 +1,28 @@
+name: Release
+
+on:
+  push:
+    tags: ["**"]
+
+jobs:
+  release:
+    if: github.event.created
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Package tagged sources
+        run: |
+          git archive --format=zip --prefix=coffee-scheduler/ \
+            --output=coffee-scheduler-sources.zip HEAD
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          gh release create --verify-tag --generate-notes -- "$TAG_NAME" coffee-scheduler-sources.zip
