@@ -1,50 +1,54 @@
-# ☕ Coffee Scheduler
+# Coffee Scheduler
 
-**A six-week student project in full-stack web development**
+[Русская версия](README.ru.md) · [Feature roadmap (RU)](ROADMAP.md) · [Latest release](https://github.com/OgurechnayaTeam/coffee-scheduler/releases/latest)
 
-A demo app for exploring how a small café chain could plan and view staff shifts.
+Coffee Scheduler is a student project for planning shifts in a small café chain. The prototype focuses on one café. The goal is for a manager to schedule shifts around employee preferences and for baristas to check their hours and see who works alongside them.
 
-**[Инструкция по запуску и использованию](USAGE.ru.md)** · [Latest stable release](https://github.com/OgurechnayaTeam/coffee-scheduler/releases/latest) · [Run with Docker](#run-with-docker)
+## Current status
 
-## Stack
-- Backend: Python 3.12, Django 5.2, Django REST Framework
-- Frontend: React, TypeScript, Vite, Bootstrap
-- Database: PostgreSQL
-- Local development: Docker Compose
+- **Sign-in** uses the Django API. Create manager and employee accounts in Django admin.
+- **The schedule and staff directory use sample data.** You can filter shifts, view planned hours and search for employees. Switching weeks repeats the same shifts. Edits to employee cards disappear when you leave the page.
+- **The API** stores shifts and employee preferences. Django checks that shifts end after they start and that shifts for the same employee do not overlap.
 
-## MVP
-Manager and employee roles; branches and employees; weekly shift creation, editing and publishing; employee schedule view; availability requests; shift swaps with manager approval; overlapping-shift validation.
+Use test data only. The API does not yet enforce all role restrictions.
 
 ## Run with Docker
 
-Download `coffee-scheduler-sources.zip` from **Assets** on the [latest stable release](https://github.com/OgurechnayaTeam/coffee-scheduler/releases/latest) page. Extract the ZIP and open a terminal in the `coffee-scheduler` folder. You can run the app directly from that folder without cloning the repository.
+From a checkout or the extracted `coffee-scheduler-sources.zip` release archive, open the folder containing `docker-compose.yml`.
 
-1. Copy `.env.example` to `.env` and set `DJANGO_SUPERUSER_PASSWORD` to a private password.
-2. Run `docker compose up --build`. The backend waits for PostgreSQL, applies migrations, and creates the administrator.
-3. Open the frontend at http://localhost:5173 and sign in to Django admin at http://localhost:8000/admin/ with `DJANGO_SUPERUSER_LOGIN` (default `admin`) and your configured password.
+1. Copy `.env.example` to `.env` and set a private `DJANGO_SUPERUSER_PASSWORD`. Keep `.env` out of Git.
+2. Run `docker compose up --build`. The backend waits for PostgreSQL, applies migrations and creates the administrator on first startup.
+3. Sign in to [Django admin](http://localhost:8000/admin/) with `DJANGO_SUPERUSER_LOGIN` (default `admin`) and the password you set.
+4. Create two users, one manager («Управляющий») and one employee («Сотрудник»). Use either of those accounts to sign in to the [web app](http://localhost:5173/).
 
-## Startup configuration
+Open the [API documentation](http://localhost:8000/api/docs/) while the server is running. Stop the services with `docker compose down`.
 
-Compose reads the root `.env`. For a native start, export the same variables or put them in `backend/.env`. Process environment variables take precedence. Leave `POSTGRES_HOST` empty for SQLite.
+## Develop without Docker
 
-| Variable | Behavior |
-| --- | --- |
-| `DJANGO_AUTO_MIGRATE` | Defaults to `1`. Set to `0` when migrations are managed separately. |
-| `DJANGO_CREATE_SUPERUSER` | Defaults to enabled when a password is supplied. Set to `0` to skip creation or `1` to require the configured account. |
-| `DJANGO_SUPERUSER_LOGIN` | Defaults to `admin`. An existing superuser keeps its password. A login collision with an ordinary user stops startup. |
-| `DJANGO_SUPERUSER_PASSWORD` | Required to create the account. Supply it through a private environment file or your deployment's secret manager. |
+The backend uses Python 3.12, Django 5.2 and Django REST Framework. Set `DJANGO_SUPERUSER_PASSWORD` in `backend/.env` to create the administrator. Leave `POSTGRES_HOST` empty to use SQLite. Environment variables take precedence over the file.
 
-For production, run `python manage.py bootstrap` once as a release step against the target database before starting replicas. Set both startup flags to `0` on the replicas. The backend image accepts a server command after its entrypoint. Supply an installed production WSGI or ASGI server, set `DJANGO_DEBUG=0`, and configure a private Django secret key, allowed hosts, and database credentials. The provided Compose file runs development servers.
+```sh
+cd backend
+python -m venv .venv
+. .venv/bin/activate
+pip install -r requirements.txt
+sh start.sh
+```
 
-### Updating an existing PostgreSQL deployment
+The frontend uses React, TypeScript, Vite and Bootstrap. Open a second terminal at the project root and run these commands with Node.js and npm installed.
 
-Back up the database, keep the existing PostgreSQL volume, and deploy the new backend image. With `DJANGO_AUTO_MIGRATE=1`, startup reads Django’s migration history and applies pending migrations before serving requests. A current database requires no migration work. If migration fails, the backend exits with an error. Check `docker compose logs backend` for the cause. Earlier successful migrations can already be committed. After resolving the cause, restart the backend to resume.
+```sh
+cd frontend
+npm install
+npm run dev
+```
 
-## Development
-Backend: `cd backend && python -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt && sh start.sh`.
-Frontend: `cd frontend && npm install && npm run dev`.
+## Server startup
 
-## First milestone
-Complete one vertical slice: manager creates a branch and employee, adds a shift, and sees it in the weekly schedule. Keep business rules in Django and the UI in React.
+- `DJANGO_AUTO_MIGRATE` defaults to `1`. Set it to `0` if you run migrations separately.
+- `DJANGO_CREATE_SUPERUSER` defaults to enabled when a password is supplied. Set it to `0` to skip account creation or `1` to require the administrator account.
+- An existing administrator keeps their password. Startup stops if the configured login belongs to a regular user.
 
-Use feature branches and small pull requests. Never commit real secrets or `.env` files.
+Before upgrading an existing installation, back up PostgreSQL and keep its Docker volume. If a migration fails, check `docker compose logs backend`, resolve the error and restart the backend to resume pending migrations.
+
+Compose runs development servers. For a deployment with multiple replicas, run `python manage.py bootstrap` once against the target database and set both startup flags to `0` on the replicas. Use a production WSGI or ASGI server, set `DJANGO_DEBUG=0` and configure a private secret key, allowed hosts and database credentials.
