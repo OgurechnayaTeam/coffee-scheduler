@@ -41,6 +41,8 @@ class CustomTokenAuthentication(BaseAuthentication):
         except User.DoesNotExist:
             raise AuthenticationFailed('Неверный или просроченный токен')
 
+    def authenticate_header(self, request):
+        return 'Token'
 
 def generate_token():
     return secrets.token_hex(32)
