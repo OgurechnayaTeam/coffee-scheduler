@@ -8,7 +8,7 @@ from scheduling.models import (
     Attestation, Branch, MedicalCheckup, Notice, Shift, ShiftHistory,
     ShiftSwapRequest, ShiftVisit, ShiftWish, User,
 )
-from scheduling.views import shift_snapshot
+from scheduling.shift_changes import shift_snapshot
 
 
 # Login suffix, surname, first name, role, home café.

@@ -1,5 +1,6 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
+from .shift_changes import record_shift_change
 from .models import (
     AdminUser, User, MedicalCheckup, Attestation, ShiftWish, Shift,
     Notice, ShiftVisit, ShiftHistory, ShiftSwapRequest, Branch, AuditLog,
@@ -81,7 +82,22 @@ class ShiftAdmin(admin.ModelAdmin):
     )
     list_filter = ('is_published', 'branch', 'modified_after_publish')
     search_fields = ('user__fam', 'user__name')
-    readonly_fields = ('created_at', 'updated_at', 'published_at', 'version')
+    readonly_fields = ('created_at', 'updated_at', 'published_at', 'version', 'check_user', 'modified_after_publish')
+
+    def has_change_permission(self, request, obj=None):
+        return super().has_change_permission(request, obj) and (obj is None or not obj.visits.exists())
+
+    def get_object(self, request, object_id, from_field=None):
+        obj = super().get_object(request, object_id, from_field)
+        if obj and request.method == "POST":
+            # The admin change form is atomic. Serialize edits with employee confirmations.
+            return Shift.objects.select_for_update().get(pk=obj.pk)
+        return obj
+
+    def save_model(self, request, obj, form, change):
+        previous = Shift.objects.get(pk=obj.pk) if change else None
+        super().save_model(request, obj, form, change)
+        record_shift_change(obj, request.user, previous)
 
 
 @admin.register(Notice)

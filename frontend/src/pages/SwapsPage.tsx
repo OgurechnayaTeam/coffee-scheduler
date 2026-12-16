@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, FormEvent } from 'react'
 import {
   api,
   AuthState,
+  availableForShifts,
   MANAGER_ROLE,
   Shift,
   ShiftSwapRequest,
@@ -173,7 +174,7 @@ export default function SwapsPage({ auth }: Props) {
             >
               <option value={0}>— выберите —</option>
               {users
-                .filter(u => u.id !== auth.userId && u.role !== MANAGER_ROLE)
+                .filter(u => u.id !== auth.userId && u.role !== MANAGER_ROLE && availableForShifts(u))
                 .map(u => (
                   <option key={u.id} value={u.id}>
                     {userName(u.id)}

@@ -146,13 +146,19 @@ class ShiftWishSerializer(serializers.ModelSerializer):
         return value
 
 
+class ShiftAcceptanceSerializer(serializers.Serializer):
+    version = serializers.IntegerField(min_value=1)
+
+
 class ShiftSerializer(serializers.ModelSerializer):
+    has_attendance = serializers.BooleanField(read_only=True)
+
     class Meta:
         model = Shift
         fields = "__all__"
         read_only_fields = [
             "created_at", "create_user", "updated_at",
-            "version", "published_at", "modified_after_publish",
+            "version", "published_at", "modified_after_publish", "check_user",
         ]
 
     def validate(self, attrs):
@@ -179,6 +185,12 @@ class ShiftVisitSerializer(serializers.ModelSerializer):
         fields = "__all__"
         read_only_fields = ["dbegin", "status", "late_minutes"]
 
+    def validate(self, attrs):
+        shift = attrs.get("shift") or getattr(self.instance, "shift", None)
+        if self.instance and self.instance.status == ShiftVisit.Status.ABSENT and not shift.has_started:
+            raise serializers.ValidationError("Нельзя перенести неявку на будущую смену.")
+        return attrs
+
 
 class ShiftHistorySerializer(serializers.ModelSerializer):
     class Meta:
@@ -203,6 +215,8 @@ class ShiftSwapRequestSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Можно предложить обмен только своей смены")
         if request and offered_to and offered_to.id == request.user.id:
             raise serializers.ValidationError("Нельзя предложить обмен самому себе")
+        if offered_to and not offered_to.available_for_shifts:
+            raise serializers.ValidationError("Коллега неактивен или в отпуске. Выберите другого сотрудника.")
         return attrs
 
 
