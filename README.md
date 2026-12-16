@@ -2,7 +2,7 @@
 
 [Русская версия](README.ru.md) · [Feature roadmap (RU)](ROADMAP.md) · [Latest release](https://github.com/OgurechnayaTeam/coffee-scheduler/releases/latest)
 
-Coffee Scheduler is a student project for planning shifts in a small café chain. The prototype focuses on one café. The goal is for a manager to schedule shifts around employee preferences and for baristas to check their hours and see who works alongside them.
+Coffee Scheduler is a student project for planning shifts in a small café chain. The goal is for a manager to schedule shifts around employee preferences and for baristas to check their hours and see who works alongside them.
 
 ## Current status
 
@@ -22,6 +22,20 @@ From a checkout or the extracted `coffee-scheduler-sources.zip` release archive,
 4. Create two users, one manager («Управляющий») and one employee («Сотрудник»). Use either of those accounts to sign in to the [web app](http://localhost:5173/).
 
 Open the [API documentation](http://localhost:8000/api/docs/) while the server is running. Stop the services with `docker compose down`.
+
+## Load test data
+
+After startup, run this command from the project root against a **test database**. You can skip manual account creation.
+
+```sh
+docker compose exec backend python manage.py seed_demo
+```
+
+Without Docker, activate the virtual environment in `backend/`, run `python manage.py migrate`, then `python manage.py seed_demo`.
+
+The command creates two cafés, six accounts and 21 shifts around today. Sign in to the [web app](http://localhost:5173/) as `demo_manager`, `demo_anna` (barista) or `demo_ivan` (cook). Save the shared password printed on the first run. To supply your own, set `DEMO_PASSWORD` in the backend environment before running the command.
+
+Rerunning with the same logins leaves existing data and passwords untouched. To add a separate dataset, append `--prefix training` for logins such as `training_anna`. Use `--date YYYY-MM-DD` to choose a different reference day. See the [roadmap scenarios](ROADMAP.md#проверка-после-загрузки-данных) for examples.
 
 ## Develop without Docker
 
