@@ -46,7 +46,7 @@ export default function App() {
     <div className="schedule-page">
       <Sidebar currentPage={page} onNavigate={setPage} onLogout={logout} />
       {page === 'schedule' && <SchedulePage auth={auth} onNavigate={setPage} />}
-      {page === 'users' && <UsersPage />}
+      {page === 'users' && <UsersPage auth={auth} onLogout={logout} />}
       {page === 'profile' && <ProfilePage auth={auth} />}
       {page === 'visits' && <VisitsPage auth={auth} />}
       {page === 'swaps' && <SwapsPage auth={auth} />}

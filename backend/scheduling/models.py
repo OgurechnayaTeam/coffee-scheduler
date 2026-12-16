@@ -50,6 +50,16 @@ class User(AbstractBaseUser, PermissionsMixin):
         INTERN = 4, "Стажёр"
         COOK = 5, "Повар"
 
+    class Position(models.TextChoices):
+        BARISTA = "Бариста", "Бариста"
+        SENIOR_BARISTA = "Старший бариста", "Старший бариста"
+        COOK = "Повар", "Повар"
+        MANAGER = "Управляющий", "Управляющий"
+        INTERN = "Стажёр", "Стажёр"
+        EMPLOYEE = "Сотрудник", "Сотрудник"
+
+    position = models.CharField("Должность", max_length=50, choices=Position.choices, blank=True)
+    on_vacation = models.BooleanField("В отпуске", default=False)
     fam = models.CharField("Фамилия", max_length=50)
     name = models.CharField("Имя", max_length=50)
     otch = models.CharField("Отчество", max_length=50, blank=True)

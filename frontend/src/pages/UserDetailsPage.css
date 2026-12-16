@@ -87,6 +87,7 @@
 
 .user-details-fields input,
 .user-details-fields select,
+.user-details-credentials select,
 .user-details-credentials input {
     box-sizing: border-box;
     width: 100%;
@@ -141,5 +142,32 @@
 
     .user-details-buttons button {
         min-width: 120px;
+    }
+}
+
+.user-details-card :is(input, select, label) {
+    min-width: 0;
+}
+
+.user-details-person h2, .user-details-card .error {
+    overflow-wrap: anywhere;
+}
+
+.user-details-card .error {
+    margin-top: 20px;
+}
+
+.user-details-card :disabled {
+    opacity: 1;
+}
+
+@media (max-width: 480px) {
+    .user-details-person {
+        gap: 16px;
+        margin-bottom: 24px;
+    }
+    .user-details-buttons button {
+        min-width: 0;
+        padding-inline: 16px;
     }
 }

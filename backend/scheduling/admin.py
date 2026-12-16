@@ -11,8 +11,8 @@ class UserAdmin(BaseUserAdmin):
     def get_queryset(self, request):
         return super().get_queryset(request).filter(role__isnull=False)
 
-    list_display = ('fam', 'name', 'otch', 'phonenumber', 'login', 'role', 'branch', 'is_active')
-    list_filter = ('role', 'branch', 'is_active')
+    list_display = ('fam', 'name', 'otch', 'phonenumber', 'login', 'role', 'position', 'branch', 'on_vacation', 'is_active')
+    list_filter = ('role', 'position', 'branch', 'on_vacation', 'is_active')
     search_fields = ('fam', 'name', 'otch', 'login', 'phonenumber')
     ordering = ('fam', 'name')
     readonly_fields = ('dbegin', 'token')
@@ -20,13 +20,13 @@ class UserAdmin(BaseUserAdmin):
     fieldsets = (
         (None, {'fields': ('login', 'password')}),
         ('Персональные данные', {'fields': ('fam', 'name', 'otch', 'birthday', 'phonenumber')}),
-        ('Работа', {'fields': ('dbegin', 'dend', 'role', 'branch', 'token')}),
+        ('Работа', {'fields': ('dbegin', 'dend', 'role', 'position', 'branch', 'on_vacation', 'token')}),
         ('Права', {'fields': ('is_active', 'is_staff', 'is_superuser', 'groups', 'user_permissions')}),
     )
     add_fieldsets = (
         (None, {
             'classes': ('wide',),
-            'fields': ('login', 'fam', 'name', 'otch', 'phonenumber', 'role', 'branch', 'password1', 'password2'),
+            'fields': ('login', 'fam', 'name', 'otch', 'phonenumber', 'role', 'position', 'branch', 'password1', 'password2'),
         }),
     )
 

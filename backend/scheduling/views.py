@@ -38,6 +38,7 @@ from .serializers import (
     AuditLogSerializer,
     AuthenticationErrorSerializer,
     BranchSerializer,
+    DirectoryUserSerializer,
     LoginResponseSerializer,
     LoginSerializer,
     MedicalCheckupSerializer,
@@ -110,6 +111,17 @@ class UserViewSet(viewsets.ModelViewSet):
         if self.action in ("list", "retrieve", "me"):
             return [IsAuthenticatedOnly()]
         return [IsManager()]
+
+    def get_serializer_class(self):
+        if self.action in ("list", "retrieve") and getattr(self.request.user, "role", None) != User.Role.MANAGER:
+            return DirectoryUserSerializer
+        return UserSerializer
+
+    def get_object(self):
+        user = super().get_object()
+        if self.action in ("update", "partial_update", "destroy") and (user.is_staff or user.is_superuser):
+            raise PermissionDenied("Учётные записи с доступом в панель Django изменяются только в этой панели.")
+        return user
 
     def get_queryset(self):
         qs = super().get_queryset()

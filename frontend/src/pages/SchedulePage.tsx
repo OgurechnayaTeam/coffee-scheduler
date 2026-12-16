@@ -10,7 +10,7 @@ import {
   User,
   AuthState,
   MANAGER_ROLE,
-  ROLE_LABELS,
+  employeePosition,
 } from '../api/client'
 
 interface Props {
@@ -180,8 +180,7 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
   const userLabel = (id: number) => {
     const u = usersById[id]
     if (!u) return `#${id}`
-    const role = ROLE_LABELS[u.role] || ''
-    return role ? `${userName(id)} (${role})` : userName(id)
+    return `${userName(id)} (${employeePosition(u)})`
   }
 
   const refreshUnread = async () => {
@@ -246,8 +245,10 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
 
   const visibleShifts = useMemo(() => shifts.filter(s => {
     if (tab === 'personal' && s.user !== auth.userId) return false
-    if (tab === 'barista' && usersById[s.user]?.role !== 3) return false
-    if (tab === 'cook' && usersById[s.user]?.role !== 5) return false
+    const employee = usersById[s.user]
+    const position = employee && employeePosition(employee)
+    if (tab === 'barista' && !['Бариста', 'Старший бариста'].includes(position)) return false
+    if (tab === 'cook' && position !== 'Повар') return false
     return userName(s.user).toLowerCase().includes(search.trim().toLowerCase())
   }), [shifts, tab, usersById, auth.userId, search])
 
@@ -595,7 +596,7 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
                   <div className="schedule-row" key={id}>
                     <div className="employee-info">
                       <span>{userName(id)}</span>
-                      <small>{ROLE_LABELS[usersById[id]?.role]}</small>
+                      <small>{usersById[id] && employeePosition(usersById[id])}</small>
                     </div>
                     {days.map(d => {
                       const date = toDateStr(d)

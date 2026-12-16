@@ -20,7 +20,12 @@ export interface Branch {
 
 export interface User {
   id: number
-  login: string
+  login?: string
+  position: string
+  on_vacation: boolean
+  is_active: boolean
+  is_staff?: boolean
+  is_superuser?: boolean
   fam: string
   name: string
   otch: string
@@ -33,6 +38,14 @@ export interface User {
   birthday?: string | null
   dbegin?: string | null
   dend?: string | null
+}
+
+export type UserInput = Pick<User,
+  'fam' | 'name' | 'otch' | 'role' | 'branch' | 'position' | 'is_active' | 'on_vacation'
+> & { login: string; password?: string }
+
+export function employeePosition(user: User) {
+  return user.position || ROLE_LABELS[user.role] || 'Сотрудник'
 }
 
 export interface Shift {
@@ -158,6 +171,8 @@ function formatDetail(detail: any): string {
       const val = Array.isArray(v) ? v.join(' ') : String(v)
       if (k === 'non_field_errors' || k === 'detail' || k === 'error') {
         messages.push(val)
+      } else if (k === 'login' || k === 'password') {
+        messages.push(`${k === 'login' ? 'Логин' : 'Пароль'}: ${val}`)
       } else {
         messages.push(`${k}: ${val}`)
       }
@@ -208,6 +223,12 @@ export const api = {
   // Users
   listUsers: (branchId?: number) =>
     request<User[]>(`/users/${branchId ? `?branch=${branchId}` : ''}`),
+
+  createUser: (data: UserInput) =>
+    request<User>('/users/', { method: 'POST', body: JSON.stringify(data) }),
+
+  updateUser: (id: number, data: Partial<UserInput>) =>
+    request<User>(`/users/${id}/`, { method: 'PATCH', body: JSON.stringify(data) }),
 
   me: () => request<User & { unread_notices: number }>('/users/me/'),
 

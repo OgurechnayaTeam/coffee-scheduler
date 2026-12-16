@@ -1,7 +1,9 @@
 from copy import copy
 
+from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as ModelValidationError
 from rest_framework import serializers
+from rest_framework.validators import UniqueValidator
 
 from .models import (
     Attestation,
@@ -24,17 +26,67 @@ class BranchSerializer(serializers.ModelSerializer):
         fields = "__all__"
 
 
-class UserSerializer(serializers.ModelSerializer):
+class DirectoryUserSerializer(serializers.ModelSerializer):
+    """Only the fields needed to identify coworkers and display the schedule."""
+
     branch_name = serializers.CharField(source="branch.name", read_only=True)
 
     class Meta:
         model = User
-        exclude = ["password", "token"]
-        read_only_fields = [
-            "is_staff", "is_superuser", "groups", "user_permissions",
-            "branch_name",
+        fields = [
+            "id", "fam", "name", "otch", "role", "position", "is_active",
+            "on_vacation", "branch", "branch_name",
         ]
-        extra_kwargs = {"role": {"allow_null": False}}
+
+
+class UserSerializer(DirectoryUserSerializer):
+    password = serializers.CharField(write_only=True, required=False, max_length=128)
+
+    class Meta(DirectoryUserSerializer.Meta):
+        fields = DirectoryUserSerializer.Meta.fields + [
+            "login", "password", "phonenumber", "birthday", "dbegin", "dend",
+            "is_staff", "is_superuser", "groups", "user_permissions", "last_login",
+        ]
+        read_only_fields = ["is_staff", "is_superuser", "groups", "user_permissions", "last_login"]
+        extra_kwargs = {
+            "role": {"allow_null": False},
+            "login": {"validators": [
+                UniqueValidator(queryset=User.objects.all(), message="Этот логин уже занят."),
+            ]},
+        }
+
+    def validate(self, attrs):
+        request = self.context.get("request")
+        if self.instance is None and "password" not in attrs:
+            raise serializers.ValidationError({"password": "Введите пароль для нового сотрудника."})
+        if self.instance and request and request.user.pk == self.instance.pk:
+            if attrs.get("role", self.instance.role) != self.instance.role or not attrs.get("is_active", True):
+                raise serializers.ValidationError("Нельзя изменить свою роль или отключить свою учётную запись.")
+        if "password" in attrs:
+            try:
+                validate_password(attrs["password"], self.instance)
+            except ModelValidationError as error:
+                raise serializers.ValidationError({"password": error.messages}) from error
+        return attrs
+
+    def create(self, validated_data):
+        return User.objects.create_user(**validated_data)
+
+    def update(self, instance, validated_data):
+        password = validated_data.pop("password", None)
+        changed = set(validated_data)
+        role_changed = validated_data.get("role", instance.role) != instance.role
+        for field, value in validated_data.items():
+            setattr(instance, field, value)
+        if password:
+            instance.set_password(password)
+            changed.add("password")
+        if password or not instance.is_active or role_changed:
+            instance.token = None
+            changed.add("token")
+        # Avoid overwriting a concurrent login or password reset on unrelated edits.
+        instance.save(update_fields=changed)
+        return instance
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
