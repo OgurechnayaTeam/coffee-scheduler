@@ -1,48 +1,56 @@
-
-import { useState } from "react";
-import LoginPage from "./pages/LoginPage";
-import SchedulePage from "./pages/SchedulePage";
-import UsersPage from "./pages/UsersPage";
-import Sidebar from "./components/Sidebar";
-import "./pages/SchedulePage.css";
-
-type Page = "schedule" | "users";
+import { useEffect, useState } from 'react'
+import { api, loadAuth, saveAuth, clearAuth, AuthState } from './api/client'
+import LoginPage from './pages/LoginPage'
+import SchedulePage from './pages/SchedulePage'
+import UsersPage from './pages/UsersPage'
+import ProfilePage from './pages/ProfilePage'
+import VisitsPage from './pages/VisitsPage'
+import SwapsPage from './pages/SwapsPage'
+import StatsPage from './pages/StatsPage'
+import Sidebar, { Page } from './components/Sidebar'
+import './pages/SchedulePage.css'
+import './pages/Features.css'
 
 export default function App() {
-    const [isLoggedIn, setIsLoggedIn] = useState(() => Boolean(sessionStorage.getItem("schedulerToken")));
-    const [currentPage, setCurrentPage] = useState<Page>("schedule");
+  const [auth, setAuth] = useState<AuthState | null>(loadAuth)
+  const [page, setPage] = useState<Page>('schedule')
+  const [restoring, setRestoring] = useState(() => !auth && !!sessionStorage.getItem('schedulerToken'))
 
-    // Если пользователь не авторизован
-    if (!isLoggedIn) {
-        return (
-            <LoginPage
-                onLogin={(token) => {
-                    sessionStorage.setItem("schedulerToken", token);
-                    setIsLoggedIn(true);
-                }}
-            />
-        );
-    }
+  useEffect(() => {
+    // Sessions created before role and user ID were stored locally.
+    const token = sessionStorage.getItem('schedulerToken')
+    if (!restoring || !token) return
+    let active = true
+    api.me().then(user => {
+      if (!active) return
+      saveAuth({ token, role: user.role, user_id: user.id })
+      setAuth(loadAuth())
+    }).catch(() => {
+      if (active) clearAuth()
+    }).finally(() => {
+      if (active) setRestoring(false)
+    })
+    return () => { active = false }
+  }, [restoring])
 
-    // Если пользователь авторизован
-    return (
-        <div className="schedule-page">
-            <Sidebar
-                currentPage={currentPage}
-                onNavigate={setCurrentPage}
-                onLogout={() => {
-                    sessionStorage.removeItem("schedulerToken");
-                    setIsLoggedIn(false);
-                    setCurrentPage("schedule");
-                }}
-            />
+  function logout() {
+    clearAuth()
+    setAuth(null)
+    setPage('schedule')
+  }
 
-            {currentPage === "users" ? (
-                <UsersPage />
-            ) : (
-                <SchedulePage />
-            )}
-        </div>
-    );
+  if (restoring) return <main className="login-page">Загрузка…</main>
+  if (!auth) return <LoginPage onLogin={setAuth} />
+
+  return (
+    <div className="schedule-page">
+      <Sidebar currentPage={page} onNavigate={setPage} onLogout={logout} />
+      {page === 'schedule' && <SchedulePage auth={auth} onNavigate={setPage} />}
+      {page === 'users' && <UsersPage auth={auth} onLogout={logout} />}
+      {page === 'profile' && <ProfilePage auth={auth} />}
+      {page === 'visits' && <VisitsPage auth={auth} />}
+      {page === 'swaps' && <SwapsPage auth={auth} />}
+      {page === 'stats' && <StatsPage auth={auth} />}
+    </div>
+  )
 }
-

@@ -4,6 +4,20 @@ from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin, BaseU
 from django.core.exceptions import ValidationError
 
 
+class Branch(models.Model):
+    name = models.CharField("Название", max_length=100)
+    address = models.CharField("Адрес", max_length=200, blank=True)
+    is_active = models.BooleanField("Активен", default=True)
+
+    class Meta:
+        verbose_name = "Кофейня"
+        verbose_name_plural = "Кофейни"
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
 class CustomUserManager(BaseUserManager):
     def create_user(self, login, fam, name, password=None, **extra_fields):
         if not login:
@@ -32,7 +46,20 @@ class User(AbstractBaseUser, PermissionsMixin):
         VIEWER = 0, "Просмотр"
         EMPLOYEE = 1, "Сотрудник"
         MANAGER = 2, "Управляющий"
+        BARISTA = 3, "Бариста"
+        INTERN = 4, "Стажёр"
+        COOK = 5, "Повар"
 
+    class Position(models.TextChoices):
+        BARISTA = "Бариста", "Бариста"
+        SENIOR_BARISTA = "Старший бариста", "Старший бариста"
+        COOK = "Повар", "Повар"
+        MANAGER = "Управляющий", "Управляющий"
+        INTERN = "Стажёр", "Стажёр"
+        EMPLOYEE = "Сотрудник", "Сотрудник"
+
+    position = models.CharField("Должность", max_length=50, choices=Position.choices, blank=True)
+    on_vacation = models.BooleanField("В отпуске", default=False)
     fam = models.CharField("Фамилия", max_length=50)
     name = models.CharField("Имя", max_length=50)
     otch = models.CharField("Отчество", max_length=50, blank=True)
@@ -44,6 +71,15 @@ class User(AbstractBaseUser, PermissionsMixin):
     role = models.IntegerField("Роль", choices=Role.choices, default=Role.EMPLOYEE, null=True)
     phonenumber = models.CharField("Телефон", max_length=12, blank=True)
     token = models.CharField("Токен", max_length=64, blank=True, null=True, unique=True)
+
+    branch = models.ForeignKey(
+        Branch,
+        verbose_name="Кофейня",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="employees",
+    )
 
     is_active = models.BooleanField("Активен", default=True)
     is_staff = models.BooleanField("Доступ в админку", default=False)
@@ -59,8 +95,10 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     class Meta:
         constraints = [
-            models.CheckConstraint(condition=models.Q(role__isnull=False) | models.Q(is_staff=True),
-                                   name="admin_only_account_requires_staff"),
+            models.CheckConstraint(
+                condition=models.Q(role__isnull=False) | models.Q(is_staff=True),
+                name="admin_only_account_requires_staff",
+            ),
         ]
 
     def clean_fields(self, exclude=None):
@@ -79,8 +117,13 @@ class AdminUserManager(CustomUserManager):
         return super().get_queryset().filter(role__isnull=True)
 
     def create_user(self, login, password=None, **extra_fields):
-        return super().create_user(login, password=password, fam=extra_fields.pop('fam', ''),
-                                   name=extra_fields.pop('name', ''), **extra_fields)
+        return super().create_user(
+            login,
+            password=password,
+            fam=extra_fields.pop('fam', ''),
+            name=extra_fields.pop('name', ''),
+            **extra_fields,
+        )
 
 
 class AdminUser(User):
@@ -97,7 +140,6 @@ class AdminUser(User):
         super().__init__(*args, **kwargs)
 
 
-
 class MedicalCheckup(models.Model):
     class Status(models.TextChoices):
         SCHEDULED = "scheduled", "Запланирован"
@@ -105,7 +147,13 @@ class MedicalCheckup(models.Model):
         FAILED = "failed", "Не пройден"
         EXPIRED = "expired", "Просрочен"
 
-    user = models.ForeignKey(User, limit_choices_to={"role__isnull": False}, on_delete=models.CASCADE, related_name="medical_checkups", verbose_name="Сотрудник")
+    user = models.ForeignKey(
+        User,
+        limit_choices_to={"role__isnull": False},
+        on_delete=models.CASCADE,
+        related_name="medical_checkups",
+        verbose_name="Сотрудник",
+    )
     date_med = models.DateField("Дата медосмотра")
     status = models.CharField("Статус", max_length=20, choices=Status.choices, default=Status.SCHEDULED)
 
@@ -125,7 +173,13 @@ class Attestation(models.Model):
         FAILED = "failed", "Не сдана"
         EXPIRED = "expired", "Просрочена"
 
-    user = models.ForeignKey(User, limit_choices_to={"role__isnull": False}, on_delete=models.CASCADE, related_name="attestations", verbose_name="Сотрудник")
+    user = models.ForeignKey(
+        User,
+        limit_choices_to={"role__isnull": False},
+        on_delete=models.CASCADE,
+        related_name="attestations",
+        verbose_name="Сотрудник",
+    )
     date_attest = models.DateField("Дата аттестации")
     status = models.CharField("Статус", max_length=20, choices=Status.choices, default=Status.SCHEDULED)
 
@@ -139,13 +193,23 @@ class Attestation(models.Model):
 
 
 class ShiftWish(models.Model):
-    user = models.ForeignKey(User, limit_choices_to={"role__isnull": False}, on_delete=models.CASCADE, related_name="wishes", verbose_name="Сотрудник")
-
-    shift = models.ForeignKey('Shift', on_delete=models.SET_NULL, null=True, blank=True,
-                              related_name="wishes", verbose_name="Связанная смена")
+    user = models.ForeignKey(
+        User,
+        limit_choices_to={"role__isnull": False},
+        on_delete=models.CASCADE,
+        related_name="wishes",
+        verbose_name="Сотрудник",
+    )
+    shift = models.ForeignKey(
+        'Shift',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="wishes",
+        verbose_name="Связанная смена",
+    )
     leave_date = models.DateField("Дата пожелания", null=True, blank=True, help_text="Конкретная дата, если указано")
-    period = models.DateField("Период (месяц)", null=True, blank=True,
-                              help_text="Месяц, к которому относится пожелание")
+    period = models.DateField("Период (месяц)", null=True, blank=True, help_text="Месяц, к которому относится пожелание")
     comment = models.CharField("Комментарий", max_length=100, blank=True)
     check_manager = models.BooleanField("Согласовано управляющим", default=False)
     created_at = models.DateTimeField("Дата создания", auto_now_add=True)
@@ -161,15 +225,40 @@ class ShiftWish(models.Model):
 
 class Shift(models.Model):
     date_shift = models.DateField("Дата смены")
-    user = models.ForeignKey(User, limit_choices_to={"role__isnull": False}, on_delete=models.CASCADE, related_name="shifts", verbose_name="Сотрудник")
+    user = models.ForeignKey(
+        User,
+        limit_choices_to={"role__isnull": False},
+        on_delete=models.CASCADE,
+        related_name="shifts",
+        verbose_name="Сотрудник",
+    )
+    branch = models.ForeignKey(
+        Branch,
+        verbose_name="Кофейня",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="shifts",
+    )
     dbegin = models.DateTimeField("Начало смены")
     dend = models.DateTimeField("Конец смены")
     check_user = models.BooleanField("Принято сотрудником", default=False)
     created_at = models.DateTimeField("Дата создания", auto_now_add=True)
-    create_user = models.ForeignKey(User, limit_choices_to={"role__isnull": False}, on_delete=models.SET_NULL, null=True, blank=True,
-                                    related_name="created_shifts", verbose_name="Кто создал")
+    create_user = models.ForeignKey(
+        User,
+        limit_choices_to={"role__isnull": False},
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_shifts",
+        verbose_name="Кто создал",
+    )
 
     is_published = models.BooleanField("Опубликовано", default=False)
+    published_at = models.DateTimeField("Дата публикации", null=True, blank=True)
+    updated_at = models.DateTimeField("Обновлено", auto_now=True)
+    version = models.PositiveIntegerField("Версия", default=1)
+    modified_after_publish = models.BooleanField("Изменено после публикации", default=False)
 
     class Meta:
         verbose_name = "Смена"
@@ -177,13 +266,20 @@ class Shift(models.Model):
         ordering = ["date_shift", "dbegin"]
         indexes = [models.Index(fields=["user", "date_shift"])]
 
+    def save(self, *args, **kwargs):
+        if not self.branch_id and self.user_id:
+            self.branch_id = self.user.branch_id
+        super().save(*args, **kwargs)
+
     def clean(self):
         if self.dbegin is None or self.dend is None:
             return
         if self.dend <= self.dbegin:
             raise ValidationError("Конец смены должен быть позже начала.")
         if self.user_id and Shift.objects.filter(
-                user_id=self.user_id, dbegin__lt=self.dend, dend__gt=self.dbegin
+            user_id=self.user_id,
+            dbegin__lt=self.dend,
+            dend__gt=self.dbegin,
         ).exclude(pk=self.pk).exists():
             raise ValidationError("У сотрудника уже есть смена в это время.")
 
@@ -194,11 +290,30 @@ class Shift(models.Model):
 class Notice(models.Model):
     heading = models.CharField("Заголовок", max_length=100)
     text = models.TextField("Текст", max_length=1000)
-    shift = models.ForeignKey(Shift, on_delete=models.CASCADE, related_name="notices", verbose_name="Связанная смена",
-                              null=True, blank=True)
-    user = models.ForeignKey(User, limit_choices_to={"role__isnull": False}, on_delete=models.CASCADE, related_name="notices", verbose_name="Получатель")
-    create_user = models.ForeignKey(User, limit_choices_to={"role__isnull": False}, on_delete=models.SET_NULL, null=True, blank=True, related_name="sent_notices",
-                                    verbose_name="Отправитель")
+    shift = models.ForeignKey(
+        Shift,
+        on_delete=models.CASCADE,
+        related_name="notices",
+        verbose_name="Связанная смена",
+        null=True,
+        blank=True,
+    )
+    user = models.ForeignKey(
+        User,
+        limit_choices_to={"role__isnull": False},
+        on_delete=models.CASCADE,
+        related_name="notices",
+        verbose_name="Получатель",
+    )
+    create_user = models.ForeignKey(
+        User,
+        limit_choices_to={"role__isnull": False},
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="sent_notices",
+        verbose_name="Отправитель",
+    )
     created_at = models.DateTimeField("Дата создания", auto_now_add=True)
     status = models.BooleanField("Прочитано", default=False)
 
@@ -212,10 +327,23 @@ class Notice(models.Model):
 
 
 class ShiftVisit(models.Model):
+    class Status(models.TextChoices):
+        ON_TIME = "on_time", "Пришёл вовремя"
+        LATE = "late", "Опоздал"
+        ABSENT = "absent", "Не пришёл"
+
     shift = models.ForeignKey(Shift, on_delete=models.CASCADE, related_name="visits", verbose_name="Смена")
-    user = models.ForeignKey(User, limit_choices_to={"role__isnull": False}, on_delete=models.CASCADE, related_name="visits", verbose_name="Сотрудник")
-    dbegin = models.DateTimeField("Фактическое начало", auto_now_add=True)
+    user = models.ForeignKey(
+        User,
+        limit_choices_to={"role__isnull": False},
+        on_delete=models.CASCADE,
+        related_name="visits",
+        verbose_name="Сотрудник",
+    )
+    dbegin = models.DateTimeField("Фактическое начало", default=timezone.now)
     dend = models.DateTimeField("Фактическое окончание", null=True, blank=True)
+    status = models.CharField("Статус", max_length=20, choices=Status.choices, default=Status.ON_TIME)
+    late_minutes = models.PositiveIntegerField("Опоздание, мин", default=0)
 
     class Meta:
         verbose_name = "Отметка смены"
@@ -224,7 +352,7 @@ class ShiftVisit(models.Model):
 
     def __str__(self):
         end_str = self.dend.strftime("%H:%M") if self.dend else "—"
-        return f"{self.user} — {self.dbegin:%H:%M}–{end_str}"
+        return f"{self.user} — {self.dbegin:%H:%M}–{end_str} ({self.get_status_display()})"
 
     @property
     def worked_hours(self):
@@ -241,10 +369,23 @@ class ShiftHistory(models.Model):
         DELETED = "deleted", "Удалено"
         SWAPPED = "swapped", "Замена"
 
-    shift = models.ForeignKey(Shift, on_delete=models.CASCADE, related_name="history", verbose_name="Смена")
+    shift = models.ForeignKey(
+        Shift,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="history",
+        verbose_name="Смена",
+    )
     action = models.CharField("Действие", max_length=20, choices=ActionType.choices)
-    changed_by = models.ForeignKey(User, limit_choices_to={"role__isnull": False}, on_delete=models.SET_NULL, null=True, related_name="shift_history_actions",
-                                   verbose_name="Кто изменил")
+    changed_by = models.ForeignKey(
+        User,
+        limit_choices_to={"role__isnull": False},
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="shift_history_actions",
+        verbose_name="Кто изменил",
+    )
     old_data = models.JSONField("Старые данные", null=True, blank=True)
     new_data = models.JSONField("Новые данные", null=True, blank=True)
     created_at = models.DateTimeField("Дата изменения", auto_now_add=True)
@@ -255,22 +396,35 @@ class ShiftHistory(models.Model):
         ordering = ["-created_at"]
 
     def __str__(self):
-        return f"{self.shift} — {self.get_action_display()} ({self.created_at})"
+        return f"{self.shift or 'удалённая смена'} — {self.get_action_display()} ({self.created_at})"
 
 
 class ShiftSwapRequest(models.Model):
     class Status(models.TextChoices):
         PENDING = "pending", "Ожидает"
+        PENDING_COLLEAGUE = "pending_colleague", "Ожидает согласия коллеги"
+        PENDING_MANAGER = "pending_manager", "Ожидает управляющего"
         APPROVED = "approved", "Согласовано"
         REJECTED = "rejected", "Отклонено"
 
-    shift = models.ForeignKey(Shift, on_delete=models.CASCADE, related_name="swap_requests",
-                              verbose_name="Исходная смена")
-    requested_by = models.ForeignKey(User, limit_choices_to={"role__isnull": False}, on_delete=models.CASCADE, related_name="swap_requests_initiated",
-                                     verbose_name="Инициатор")
-    offered_to = models.ForeignKey(User, limit_choices_to={"role__isnull": False}, on_delete=models.CASCADE, related_name="swap_requests_received",
-                                   verbose_name="Предложено")
-    status = models.CharField("Статус", max_length=20, choices=Status.choices, default=Status.PENDING)
+    shift = models.ForeignKey(Shift, on_delete=models.CASCADE, related_name="swap_requests", verbose_name="Исходная смена")
+    requested_by = models.ForeignKey(
+        User,
+        limit_choices_to={"role__isnull": False},
+        on_delete=models.CASCADE,
+        related_name="swap_requests_initiated",
+        verbose_name="Инициатор",
+    )
+    offered_to = models.ForeignKey(
+        User,
+        limit_choices_to={"role__isnull": False},
+        on_delete=models.CASCADE,
+        related_name="swap_requests_received",
+        verbose_name="Предложено",
+    )
+    reason = models.CharField("Причина/комментарий", max_length=300, blank=True)
+    colleague_accepted = models.BooleanField("Согласие коллеги", default=False)
+    status = models.CharField("Статус", max_length=30, choices=Status.choices, default=Status.PENDING_COLLEAGUE)
     created_at = models.DateTimeField("Дата создания", auto_now_add=True)
 
     class Meta:
@@ -280,3 +434,20 @@ class ShiftSwapRequest(models.Model):
 
     def __str__(self):
         return f"{self.requested_by} → {self.offered_to} ({self.get_status_display()})"
+
+
+class AuditLog(models.Model):
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="audit_logs")
+    action = models.CharField("Действие", max_length=50)
+    entity_type = models.CharField("Тип сущности", max_length=50)
+    entity_id = models.IntegerField("ID сущности", null=True, blank=True)
+    payload = models.JSONField("Данные", null=True, blank=True)
+    created_at = models.DateTimeField("Дата", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Журнал действий"
+        verbose_name_plural = "Журнал действий"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.action} {self.entity_type}#{self.entity_id}"

@@ -1,9 +1,10 @@
 
 import { useState, type FormEvent } from "react";
+import { api, saveAuth, type AuthState } from "../api/client";
 import "./LoginPage.css";
 
 type LoginPageProps = {
-    onLogin: (token: string) => void;
+    onLogin: (auth: AuthState) => void;
 };
 
 export default function LoginPage({ onLogin }: LoginPageProps) {
@@ -18,21 +19,15 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
         setPending(true);
         setMessage("");
         try {
-            const base = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api";
-            const response = await fetch(base.replace(/\/$/, "") + "/login/", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ login, password }),
-            });
-            if (response.status === 401) {
+            const data = await api.login(login, password);
+            if (!data.token || !data.user_id || typeof data.role !== "number") throw new Error();
+            saveAuth(data);
+            onLogin({ token: data.token, role: data.role, userId: data.user_id });
+        } catch (error) {
+            if (error instanceof Error && "status" in error && error.status === 401) {
                 setMessage("Неверный логин или пароль.");
                 return;
             }
-            if (!response.ok) throw new Error();
-            const data = await response.json();
-            if (typeof data.token !== "string" || !data.token) throw new Error();
-            onLogin(data.token);
-        } catch {
             setMessage("Не удалось выполнить вход. Проверьте соединение и попробуйте ещё раз.");
         } finally {
             setPending(false);

@@ -3,6 +3,9 @@ from rest_framework.routers import DefaultRouter
 
 from .views import (
     AttestationViewSet,
+    AuditLogViewSet,
+    BranchViewSet,
+    HoursStatsView,
     MedicalCheckupViewSet,
     NoticeViewSet,
     ShiftHistoryViewSet,
@@ -16,6 +19,7 @@ from .views import (
 )
 
 router = DefaultRouter()
+router.register("branches", BranchViewSet)
 router.register("users", UserViewSet)
 router.register("medical-checkups", MedicalCheckupViewSet)
 router.register("attestations", AttestationViewSet)
@@ -25,10 +29,12 @@ router.register("notices", NoticeViewSet)
 router.register("shift-visits", ShiftVisitViewSet)
 router.register("shift-history", ShiftHistoryViewSet)
 router.register("shift-swap-requests", ShiftSwapRequestViewSet)
+router.register("audit-logs", AuditLogViewSet)
 
 urlpatterns = [
-    path('register/', RegisterView.as_view(), name='register'),
-    path('login/', LoginView.as_view(), name='login'),
-    path('auth/', include('rest_framework.urls')),
-    path('', include(router.urls)),
+    path("register/", RegisterView.as_view(), name="register"),
+    path("login/", LoginView.as_view(), name="login"),
+    path("stats/hours/", HoursStatsView.as_view(), name="hours-stats"),
+    path("auth/", include("rest_framework.urls")),
+    path("", include(router.urls)),
 ]

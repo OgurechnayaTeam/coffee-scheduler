@@ -1,4 +1,3 @@
-import { useState } from "react";
 import "./MonthCalendar.css";
 
 type MonthCalendarProps = {
@@ -10,11 +9,7 @@ export default function MonthCalendar({
                                           selectedDate, 
                                           onDateSelect
                                       }: MonthCalendarProps) {
-    const [currentDate, setCurrentDate] = useState(
-        new Date(2026, 9, 1)
-    );
-    
-
+    const currentDate = selectedDate;
     const monthName = currentDate.toLocaleDateString("ru-RU", {
         month: "long",
         year: "numeric"
@@ -36,7 +31,6 @@ export default function MonthCalendar({
             1
         );
 
-        setCurrentDate(newDate);
         onDateSelect(newDate);
     }
 
@@ -47,7 +41,6 @@ export default function MonthCalendar({
             1
         );
 
-        setCurrentDate(newDate);
         onDateSelect(newDate);
     }
     
