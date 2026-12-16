@@ -2,7 +2,6 @@ from copy import copy
 
 from django.core.exceptions import ValidationError as ModelValidationError
 from rest_framework import serializers
-from rest_framework.serializers import HiddenField, CurrentUserDefault
 
 from .models import (
     Attestation,
@@ -26,8 +25,6 @@ class BranchSerializer(serializers.ModelSerializer):
 
 
 class UserSerializer(serializers.ModelSerializer):
-    medical_status = serializers.SerializerMethodField()
-    attestation_status = serializers.SerializerMethodField()
     branch_name = serializers.CharField(source="branch.name", read_only=True)
 
     class Meta:
@@ -35,9 +32,17 @@ class UserSerializer(serializers.ModelSerializer):
         exclude = ["password", "token"]
         read_only_fields = [
             "is_staff", "is_superuser", "groups", "user_permissions",
-            "branch_name", "medical_status", "attestation_status",
+            "branch_name",
         ]
         extra_kwargs = {"role": {"allow_null": False}}
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        viewer = getattr(self.context.get("request"), "user", None)
+        if viewer and (viewer.pk == instance.pk or getattr(viewer, "role", None) == User.Role.MANAGER):
+            data["medical_status"] = self.get_medical_status(instance)
+            data["attestation_status"] = self.get_attestation_status(instance)
+        return data
 
     def get_medical_status(self, obj):
         latest = obj.medical_checkups.order_by("-date_med").first()
@@ -130,8 +135,6 @@ class ShiftHistorySerializer(serializers.ModelSerializer):
 
 
 class ShiftSwapRequestSerializer(serializers.ModelSerializer):
-    requested_by = HiddenField(default=CurrentUserDefault())
-
     class Meta:
         model = ShiftSwapRequest
         fields = "__all__"
@@ -142,6 +145,8 @@ class ShiftSwapRequestSerializer(serializers.ModelSerializer):
         shift = attrs.get("shift") or getattr(self.instance, "shift", None)
         offered_to = attrs.get("offered_to") or getattr(self.instance, "offered_to", None)
 
+        if shift and not shift.is_published:
+            raise serializers.ValidationError("Обмен доступен только для опубликованных смен")
         if request and shift and shift.user_id != request.user.id:
             raise serializers.ValidationError("Можно предложить обмен только своей смены")
         if request and offered_to and offered_to.id == request.user.id:

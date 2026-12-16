@@ -1,4 +1,4 @@
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api'
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api').replace(/\/+$/, '')
 
 export const MANAGER_ROLE = 2
 
@@ -8,6 +8,7 @@ export const ROLE_LABELS: Record<number, string> = {
   2: 'Управляющий',
   3: 'Бариста',
   4: 'Стажёр',
+  5: 'Повар',
 }
 
 export interface Branch {
@@ -127,7 +128,7 @@ export interface AuthState {
 }
 
 export function loadAuth(): AuthState | null {
-  const token = sessionStorage.getItem('token')
+  const token = sessionStorage.getItem('schedulerToken') || sessionStorage.getItem('token')
   const role = sessionStorage.getItem('role')
   const userId = sessionStorage.getItem('user_id')
   if (!token || role === null || userId === null) return null
@@ -135,12 +136,13 @@ export function loadAuth(): AuthState | null {
 }
 
 export function saveAuth(resp: LoginResponse) {
-  sessionStorage.setItem('token', resp.token)
+  sessionStorage.setItem('schedulerToken', resp.token)
   sessionStorage.setItem('role', String(resp.role))
   sessionStorage.setItem('user_id', String(resp.user_id))
 }
 
 export function clearAuth() {
+  sessionStorage.removeItem('schedulerToken')
   sessionStorage.removeItem('token')
   sessionStorage.removeItem('role')
   sessionStorage.removeItem('user_id')
@@ -166,12 +168,12 @@ function formatDetail(detail: any): string {
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const auth = loadAuth()
+  const token = loadAuth()?.token || sessionStorage.getItem('schedulerToken')
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...((options.headers as Record<string, string>) || {}),
   }
-  if (auth) headers['Authorization'] = `Token ${auth.token}`
+  if (token && path !== '/login/') headers['Authorization'] = `Token ${token}`
 
   const res = await fetch(`${API_BASE}${path}`, { ...options, headers })
   if (!res.ok) {
@@ -231,6 +233,9 @@ export const api = {
   deleteShift: (id: number) =>
     request<void>(`/shifts/${id}/`, { method: 'DELETE' }),
 
+  acceptShift: (id: number) =>
+    request<{ message: string }>(`/shifts/${id}/accept/`, { method: 'POST' }),
+
   markAbsent: (shiftId: number) =>
     request<ShiftVisit>(`/shifts/${shiftId}/mark_absent/`, { method: 'POST' }),
 
@@ -269,13 +274,13 @@ export const api = {
   // Shift visits
   listVisits: () => request<ShiftVisit[]>('/shift-visits/'),
 
-  checkIn: () =>
+  checkIn: (shift: number) =>
     request<{
       message: string
       visit_id: number
       status: ShiftVisit['status']
       late_minutes: number
-    }>('/shift-visits/check_in/', { method: 'POST' }),
+    }>('/shift-visits/check_in/', { method: 'POST', body: JSON.stringify({ shift }) }),
 
   checkOut: (visitId: number) =>
     request<{ message: string; worked_hours: number | null }>(

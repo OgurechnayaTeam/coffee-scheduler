@@ -1,129 +1,67 @@
 import { useEffect, useState } from 'react'
 import { api, AuthState, Shift, ShiftVisit } from '../api/client'
 
-interface Props {
-  auth: AuthState
-}
+const clock = new Intl.DateTimeFormat('ru-RU', {
+  hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow',
+})
 
-function pad(n: number): string {
-  return String(n).padStart(2, '0')
-}
-
-function toDateStr(d: Date): string {
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-}
-
-export default function VisitsPage({ auth }: Props) {
-  const [todayShift, setTodayShift] = useState<Shift | null>(null)
+export default function VisitsPage({ auth }: { auth: AuthState }) {
+  const [shifts, setShifts] = useState<Shift[]>([])
   const [visits, setVisits] = useState<ShiftVisit[]>([])
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
 
-  const today = toDateStr(new Date())
+  async function load() {
+    const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Moscow' })
+    const [schedule, records] = await Promise.all([api.listShifts(today, today), api.listVisits()])
+    setShifts(schedule.filter(s => s.user === auth.userId && s.is_published))
+    setVisits(records.filter(v => v.user === auth.userId))
+  }
 
-  const load = async () => {
+  useEffect(() => {
+    load().catch(() => setError('Ошибка загрузки смены')).finally(() => setLoading(false))
+  }, [auth.userId])
+
+  async function record(shift: Shift, visit?: ShiftVisit) {
     setLoading(true)
     setError('')
+    setMessage('')
     try {
-      const [shifts, myVisits] = await Promise.all([
-        api.listShifts(today, today),
-        api.listVisits(),
-      ])
-      setTodayShift(shifts.find(s => s.user === auth.userId) || null)
-      setVisits(myVisits)
-    } catch (e: any) {
-      setError(e.message || 'Ошибка загрузки смены')
+      if (visit) {
+        const result = await api.checkOut(visit.id)
+        setMessage(`Смена завершена. Отработано часов: ${result.worked_hours}`)
+      } else {
+        const result = await api.checkIn(shift.id)
+        setMessage(`Вы отметились. Опоздание: ${result.late_minutes} мин.`)
+      }
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Ошибка отметки')
     } finally {
       setLoading(false)
     }
   }
 
-  useEffect(() => {
-    load()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [auth.userId])
-
-  const currentVisit = todayShift
-    ? visits.find(v => v.shift === todayShift.id && !v.dend)
-    : undefined
-
-  const doneVisit = todayShift
-    ? visits.find(v => v.shift === todayShift.id && v.dend)
-    : undefined
-
-  const handleCheckIn = async () => {
-    setError('')
-    setMessage('')
-    try {
-      const res = await api.checkIn()
-      setMessage(
-        `Вы отметились. Статус: ${res.status}, опоздание: ${res.late_minutes} мин.`,
-      )
-      await load()
-    } catch (e: any) {
-      setError(e.message || 'Ошибка отметки')
-    }
-  }
-
-  const handleCheckOut = async (visitId: number) => {
-    setError('')
-    setMessage('')
-    try {
-      const res = await api.checkOut(visitId)
-      setMessage(`Смена завершена. Отработано часов: ${res.worked_hours}`)
-      await load()
-    } catch (e: any) {
-      setError(e.message || 'Ошибка завершения смены')
-    }
-  }
-
   return (
-    <div className="schedule-page">
-      <header className="header">
-        <h1>Моя смена сегодня</h1>
-      </header>
-
-      {loading ? (
-        <div className="loading">Загрузка…</div>
-      ) : error ? (
-        <div className="error">{error}</div>
-      ) : !todayShift ? (
-        <div className="empty">У вас нет смены на сегодня</div>
-      ) : (
-        <div className="shift-card">
-          <div className="name">Смена на {todayShift.date_shift}</div>
-          <div className="time">
-            {new Date(todayShift.dbegin).toLocaleTimeString('ru-RU', {
-              hour: '2-digit',
-              minute: '2-digit',
-            })}
-            {' — '}
-            {new Date(todayShift.dend).toLocaleTimeString('ru-RU', {
-              hour: '2-digit',
-              minute: '2-digit',
-            })}
-          </div>
-
-          {doneVisit ? (
-            <div>
-              Смена завершена. Опоздание: {doneVisit.late_minutes} мин.
-            </div>
-          ) : currentVisit ? (
-            <div className="actions">
-              <button onClick={() => handleCheckOut(currentVisit.id)}>
-                Завершить смену
-              </button>
-            </div>
-          ) : (
-            <div className="actions">
-              <button onClick={handleCheckIn}>Я пришёл на смену</button>
-            </div>
-          )}
+    <div className="feature-page">
+      <h1>Моя смена сегодня</h1>
+      {error && <div className="error">{error}</div>}
+      {loading ? <div>Загрузка…</div> : shifts.length === 0 && !error &&
+        <div className="empty">У вас нет смены на сегодня</div>}
+      {shifts.map(s => {
+        const visit = visits.find(v => v.shift === s.id)
+        return <div key={s.id} className="shift-card">
+          <div className="name">Смена на {s.date_shift}</div>
+          <div>{clock.format(new Date(s.dbegin))} — {clock.format(new Date(s.dend))}</div>
+          {visit?.status === 'absent' ? <div>Отмечена неявка</div>
+            : visit?.dend ? <div>Смена завершена. Опоздание: {visit.late_minutes} мин.</div>
+            : <button disabled={loading} onClick={() => record(s, visit)}>
+                {visit ? 'Завершить смену' : 'Я пришёл на смену'}
+              </button>}
         </div>
-      )}
-
-      {message && <div className="totals">{message}</div>}
+      })}
+      {message && <div role="status">{message}</div>}
     </div>
   )
 }

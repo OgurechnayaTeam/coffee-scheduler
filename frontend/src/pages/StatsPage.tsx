@@ -80,7 +80,7 @@ export default function StatsPage({ auth }: Props) {
   }, [])
 
   return (
-    <div className="schedule-page">
+    <div className="feature-page">
       <header className="header">
         <h1>Статистика часов</h1>
       </header>
@@ -141,7 +141,7 @@ export default function StatsPage({ auth }: Props) {
       ) : !stats ? null : (
         <>
           <div className="table-wrapper">
-            <table className="schedule-table">
+            <table className="feature-table">
               <thead>
                 <tr>
                   <th>Сотрудник</th>

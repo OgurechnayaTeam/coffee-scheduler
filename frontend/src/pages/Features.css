@@ -1,0 +1,171 @@
+/* Extend the FamilyCoffee sidebar, calendar and schedule cards. */
+.menu-anchor { position: relative; }
+.sidebar-menu {
+    position: absolute;
+    z-index: 5;
+    top: 0;
+    left: calc(100% + 10px);
+    display: grid;
+    padding: 12px;
+    border-radius: 24px;
+    background: #f0f0f2;
+    box-shadow: 0 12px 24px rgba(0,0,0,.16);
+}
+.sidebar-menu button,
+.schedule-tools button,
+.week-controls button,
+.feature-form button,
+.feature-page button,
+.shift-work button {
+    padding: 7px 15px;
+    border: none;
+    border-radius: 22px;
+    background: #91a4ce;
+    color: white;
+    font: inherit;
+}
+.sidebar-menu button {
+    color: #62574f;
+    background: transparent;
+    text-align: left;
+}
+.sidebar-menu button:is(:hover, [aria-current]),
+.schedule-tools button:hover,
+.feature-form button:hover,
+.feature-page button:hover {
+    color: white;
+    background: #748bbd;
+}
+.schedule-tools, .week-controls, .modal-actions, .feature-page .controls, .actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+.schedule-tools { margin-left: auto; margin-right: 20px; }
+.week-controls { justify-content: center; margin-bottom: 12px; }
+.week-controls button { color: #6078a6; background: #e4e4e6; }
+.week-controls button:hover { background: #d7dfef; }
+.schedule-filters select, .feature-form :is(input,select), .feature-page .controls :is(input,select) {
+    min-width: 0;
+    max-width: 100%;
+    border: 1px solid white;
+    border-radius: 22px;
+    background: #fff9;
+    padding: 8px 14px;
+    color: #62574f;
+    font-size: 16px;
+}
+.statistics-card button {
+    background: none;
+    color: inherit;
+    border: none;
+    padding: 0;
+}
+.statistics-card button:hover { text-decoration: underline; }
+.shift-stack, .shift-work {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.shift-work {
+    flex: 1;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    color: #506a98;
+}
+.shift-work button { max-width: 100%; font-size: 11px; padding: 3px 6px; }
+.shift-work .shift-time {
+    color: inherit;
+    background: none;
+    white-space: nowrap;
+    padding: 0;
+    font-size: 12px;
+}
+.shift-time:hover { text-decoration: underline; }
+.shift-work.draft { border: 1px dashed #a58c70; background: #efe2d4; color: #745a41; }
+.feature-page {
+    flex: 1;
+    min-width: 0;
+    padding: 24px;
+    font-size: 16px;
+}
+.feature-page h1 { font-size: 26px; margin: 5px 0 28px; font-weight: 400; }
+.feature-page h2, .feature-form h2 { font-size: 21px; font-weight: 400; margin: 20px 0 10px; }
+.feature-form h2 { margin: 0; }
+.feature-page .controls { margin-bottom: 20px; gap: 16px; }
+.feature-page .controls label, .feature-form label { display: grid; gap: 5px; min-width: 0; }
+.feature-page .table-wrapper {
+    overflow-x: auto;
+    background: #f0f0f2;
+    border-radius: 26px;
+    padding: 14px;
+}
+.feature-table { width: 100%; color: #62574f; }
+.feature-table :is(th, td) { padding: 8px 12px; }
+.feature-table th { color: #6078a6; }
+.feature-overlay {
+    position: fixed;
+    z-index: 10;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: rgba(52,42,32,.36);
+    backdrop-filter: blur(5px);
+    padding: 12px;
+}
+.feature-form, .shift-card {
+    display: grid;
+    gap: 12px;
+    background: #f0f0f2;
+    border-radius: 32px;
+    padding: 24px;
+    color: #62574f;
+    box-shadow: 0 12px 24px rgba(0,0,0,.12);
+    overflow-wrap: anywhere;
+}
+.feature-overlay .feature-form {
+    width: min(100%, 460px);
+    min-width: 0;
+    max-height: calc(100dvh - 24px);
+    overflow: auto;
+}
+.shift-card { margin-bottom: 12px; gap: 6px; justify-items: start; }
+.feature-form .shift-card { background: white; box-shadow: none; }
+.shift-card .name { font-weight: bold; }
+.notices-list .shift-card { cursor: pointer; }
+.modal-actions { justify-content: flex-end; }
+.feature-form button[type=button] { background: #dbd7d3; color: #62574f; }
+.wish-hint, .error { padding: 10px 16px; border-radius: 18px; background: #d2e8d0; }
+.error { background: #ffe8e6; color: #8d342b; }
+@media (max-width: 760px) {
+    .schedule-page { flex-direction: column; }
+    .schedule-sidebar {
+        width: 100%;
+        flex-direction: row;
+        gap: 10px;
+        padding: 8px;
+        border-bottom: 1px solid #ffffff55;
+    }
+    .sidebar-logo { margin: 0; }
+    .schedule-sidebar .sidebar-button.logout { margin: 0 0 0 auto; }
+    .sidebar-menu { top: 100%; left: 0; }
+    .schedule-header { height: auto; flex-wrap: wrap; gap: 12px; padding: 12px; }
+    .schedule-tools { order: 3; width: 100%; margin: 0; }
+    .schedule-tools button { padding: 7px 9px; }
+    .schedule-main { padding: 0 10px 20px; }
+    .schedule-left, .schedule-right, .schedule-table { min-width: 0; }
+    .schedule-table { padding: 14px; min-height: 240px; border-radius: 28px; }
+    .schedule-toolbar { padding: 10px 16px; font-size: 16px; }
+    .schedule-toolbar input { padding: 6px 12px; font-size: 16px; }
+    .schedule-grid { grid-template-columns: 100px repeat(7, 104px); }
+    .week-controls button { padding: 6px 9px; }
+    .feature-page, .feature-form, .users-page, .user-details-page { padding: 14px; }
+    .users-toolbar { flex-wrap: wrap; }
+    .users-table { overflow-x: auto; }
+    .user-details-card { padding: 20px; }
+    .user-details-card :is(.user-details-fields, .user-details-credentials) {
+        display: grid;
+        grid-template-columns: 1fr;
+    }
+}

@@ -48,6 +48,7 @@ class User(AbstractBaseUser, PermissionsMixin):
         MANAGER = 2, "Управляющий"
         BARISTA = 3, "Бариста"
         INTERN = 4, "Стажёр"
+        COOK = 5, "Повар"
 
     fam = models.CharField("Фамилия", max_length=50)
     name = models.CharField("Имя", max_length=50)

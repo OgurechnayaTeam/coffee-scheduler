@@ -84,7 +84,7 @@ export default function SwapsPage({ auth }: Props) {
     return m
   }, [users])
 
-  const myShifts = shifts.filter(s => s.user === auth.userId)
+  const myShifts = shifts.filter(s => s.user === auth.userId && s.is_published)
 
   const userName = (id: number) => {
     const u = usersById[id]
@@ -129,7 +129,7 @@ export default function SwapsPage({ auth }: Props) {
   }
 
   return (
-    <div className="schedule-page">
+    <div className="feature-page">
       <header className="header">
         <h1>Обмен сменами</h1>
       </header>
@@ -141,7 +141,7 @@ export default function SwapsPage({ auth }: Props) {
       {myShifts.length === 0 ? (
         <div className="empty">У вас нет доступных смен для обмена</div>
       ) : (
-        <form className="modal" onSubmit={createRequest} style={{ maxWidth: 500 }}>
+        <form className="feature-form" onSubmit={createRequest} style={{ maxWidth: 500 }}>
           <label>
             Моя смена
             <select
@@ -152,12 +152,12 @@ export default function SwapsPage({ auth }: Props) {
               {myShifts.map(s => (
                 <option key={s.id} value={s.id}>
                   {s.date_shift} {new Date(s.dbegin).toLocaleTimeString('ru-RU', {
-                    hour: '2-digit',
+                    timeZone: 'Europe/Moscow', hour: '2-digit',
                     minute: '2-digit',
                   })}
                   –
                   {new Date(s.dend).toLocaleTimeString('ru-RU', {
-                    hour: '2-digit',
+                    timeZone: 'Europe/Moscow', hour: '2-digit',
                     minute: '2-digit',
                   })}
                 </option>
@@ -244,7 +244,7 @@ export default function SwapsPage({ auth }: Props) {
                       Одобрить
                     </button>
                   )}
-                  {canReject && (
+                  {canReject && !['approved', 'rejected'].includes(r.status) && (
                     <button
                       onClick={() =>
                         act(() => api.rejectSwap(r.id), 'Запрос отклонён')

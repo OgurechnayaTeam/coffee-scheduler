@@ -322,7 +322,10 @@ class SwapTests(BaseApiTests):
 
 class StatsAndProfileTests(BaseApiTests):
     def test_stats_and_notices(self):
-        shift = self.make_shift(self.anna, published=True)
+        shift = self.make_shift(self.anna, published=False)
+        self.auth(self.manager)
+        response = self.client.patch(f"/api/shifts/{shift.pk}/", {"is_published": True}, format="json")
+        self.assertEqual(response.status_code, 200)
         self.assertTrue(Notice.objects.filter(user=self.anna, shift=shift).exists())
 
         self.auth(self.anna)
@@ -407,3 +410,89 @@ class BranchAndRoleTests(BaseApiTests):
         r = self.client.get(f"/api/shifts/?branch={self.branch.id}")
         ids = {s["id"] for s in r.data}
         self.assertNotIn(shift_b2.id, ids)
+
+
+class CompatibilityTests(BaseApiTests):
+    def test_shift_acceptance_is_owner_only_and_idempotent(self):
+        shift = self.make_shift(self.anna)
+        path = f"/api/shifts/{shift.pk}/accept/"
+        self.auth(self.ivan)
+        self.assertEqual(self.client.post(path).status_code, 403)
+        self.auth(self.anna)
+        self.assertTrue(self.client.post(path).data["check_user"])
+        self.assertEqual(self.client.post(path).status_code, 200)
+        shift.refresh_from_db()
+        self.assertTrue(shift.check_user)
+        self.assertEqual(shift.history.filter(changed_by=self.anna).count(), 1)
+
+    def test_draft_does_not_affect_check_in_hours_or_history(self):
+        draft = self.make_shift(self.anna, hour=8, published=False)
+        ShiftHistory.objects.create(shift=draft, action="created", changed_by=self.manager)
+        shift = self.make_shift(self.anna, hour=12)
+        self.auth(self.anna)
+        path = "/api/shift-visits/check_in/"
+        self.assertEqual(self.client.post(path, {"shift": draft.pk}).status_code, 400)
+        self.assertEqual(self.client.post(path).status_code, 201)
+        self.assertEqual(ShiftVisit.objects.get().shift, shift)
+        self.assertEqual(self.client.get("/api/shift-history/").data, [])
+        self.assertEqual(self.client.get("/api/stats/hours/").data["totals"]["planned_minutes"], 120)
+
+    def test_check_in_selected_shift_and_reject_absence_checkout(self):
+        first = self.make_shift(self.anna, hour=8)
+        second = self.make_shift(self.anna, hour=14)
+        self.auth(self.manager)
+        visit = self.client.post(f"/api/shifts/{first.pk}/mark_absent/").data
+        self.auth(self.anna)
+        self.assertEqual(self.client.post(f"/api/shift-visits/{visit['id']}/check_out/").status_code, 400)
+        result = self.client.post("/api/shift-visits/check_in/", {"shift": second.pk})
+        self.assertEqual(ShiftVisit.objects.get(pk=result.data["visit_id"]).shift, second)
+
+    def test_directory_hides_coworker_results(self):
+        MedicalCheckup.objects.create(user=self.ivan, date_med=timezone.localdate())
+        self.auth(self.anna)
+        users = self.client.get("/api/users/").data
+        coworker = next(row for row in users if row["id"] == self.ivan.pk)
+        self.assertNotIn("medical_status", coworker)
+        self.assertNotIn("attestation_status", coworker)
+        self.assertIn("medical_status", self.client.get("/api/users/me/").data)
+
+    def test_only_one_offer_can_transfer_a_shift(self):
+        shift = self.make_shift(self.anna)
+        paths = []
+        for employee in (self.ivan, self.olga):
+            self.auth(self.anna)
+            result = self.client.post("/api/shift-swap-requests/", {
+                "shift": shift.pk, "offered_to": employee.pk, "requested_by": self.manager.pk,
+            })
+            self.assertEqual(result.data["requested_by"], self.anna.pk)
+            path = f"/api/shift-swap-requests/{result.data['id']}/"
+            paths.append(path)
+            self.auth(employee)
+            self.assertEqual(self.client.post(path + "accept/").status_code, 200)
+        self.auth(self.manager)
+        self.assertEqual(self.client.post(paths[0] + "approve/").status_code, 200)
+        self.assertEqual(self.client.post(paths[1] + "approve/").status_code, 400)
+        shift.refresh_from_db()
+        self.assertEqual(shift.user, self.ivan)
+        self.assertEqual(self.client.get(paths[1]).data["status"], "rejected")
+
+    def test_approved_offer_cannot_overwrite_a_reassignment(self):
+        shift = self.make_shift(self.anna)
+        offer = ShiftSwapRequest.objects.create(
+            shift=shift, requested_by=self.anna, offered_to=self.ivan,
+            status=ShiftSwapRequest.Status.PENDING_MANAGER, colleague_accepted=True,
+        )
+        self.auth(self.manager)
+        result = self.client.patch(f"/api/shifts/{shift.pk}/", {"user": self.olga.pk}, format="json")
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(self.client.post(f"/api/shift-swap-requests/{offer.pk}/approve/").status_code, 400)
+        shift.refresh_from_db()
+        self.assertEqual(shift.user, self.olga)
+
+    def test_report_uses_shift_location(self):
+        shift = self.make_shift(self.anna)
+        shift.branch = self.branch2
+        shift.save()
+        self.auth(self.anna)
+        result = self.client.get("/api/stats/hours/")
+        self.assertEqual(result.data["rows"][0]["branch"], self.branch2.name)

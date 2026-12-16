@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState, FormEvent } from 'react'
+import MonthCalendar from '../components/MonthCalendar'
+import type { Page } from '../components/Sidebar'
+import { useEffect, useMemo, useRef, useState, FormEvent } from 'react'
 import {
   api,
   Branch,
@@ -13,7 +15,7 @@ import {
 
 interface Props {
   auth: AuthState
-  onLogout: () => void
+  onNavigate: (page: Page) => void
 }
 
 const TZ = 'Europe/Moscow'
@@ -104,14 +106,25 @@ function errorText(err: any): string {
   return JSON.stringify(d)
 }
 
-export default function SchedulePage({ auth, onLogout }: Props) {
-  const [weekStart, setWeekStart] = useState<Date>(() => startOfWeek(new Date()))
+function todayInMoscow() {
+  return parseLocalDate(new Date().toLocaleDateString('sv-SE', { timeZone: TZ }))
+}
+
+const filters = [
+  ['general', 'Общее'], ['personal', 'Личное'], ['barista', 'Бариста'], ['cook', 'Поваров'],
+] as const
+
+export default function SchedulePage({ auth, onNavigate }: Props) {
+  const [selectedDate, setSelectedDate] = useState(todayInMoscow)
+  const weekStart = useMemo(() => startOfWeek(selectedDate), [selectedDate])
+  const [search, setSearch] = useState('')
+  const [swapCount, setSwapCount] = useState(0)
   const [branches, setBranches] = useState<Branch[]>([])
   const [selectedBranchId, setSelectedBranchId] = useState<number | null>(null)
 
   const [shifts, setShifts] = useState<Shift[]>([])
   const [users, setUsers] = useState<User[]>([])
-  const [tab, setTab] = useState<'general' | 'personal'>('general')
+  const [tab, setTab] = useState<typeof filters[number][0]>('general')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
@@ -135,7 +148,7 @@ export default function SchedulePage({ auth, onLogout }: Props) {
 
   // Форма пожелания
   const [showWishModal, setShowWishModal] = useState(false)
-  const [wishDate, setWishDate] = useState<string>(() => toDateStr(new Date()))
+  const [wishDate, setWishDate] = useState<string>(() => toDateStr(todayInMoscow()))
   const [wishComment, setWishComment] = useState('')
   const [wishError, setWishError] = useState('')
   const [savingWish, setSavingWish] = useState(false)
@@ -189,24 +202,33 @@ export default function SchedulePage({ auth, onLogout }: Props) {
     }
   }
 
+  // A slow response for a previous week must not replace the selected week.
+  const latestLoad = useRef(0)
   const loadData = async () => {
+    const request = ++latestLoad.current
     setLoading(true)
     setError('')
     try {
       const [sh, us] = await Promise.all([
         api.listShifts(weekFrom, weekTo, selectedBranchId ?? undefined),
-        api.listUsers(selectedBranchId ?? undefined),
+        api.listUsers(),
       ])
+      if (request !== latestLoad.current) return
       setShifts(sh)
       setUsers(us)
     } catch (err: any) {
+      if (request !== latestLoad.current) return
+      setShifts([])
       setError(errorText(err) || 'Не удалось загрузить расписание')
     } finally {
-      setLoading(false)
+      if (request === latestLoad.current) setLoading(false)
     }
   }
 
   useEffect(() => {
+    api.listSwapRequests().then(list => setSwapCount(
+      list.filter(r => r.status.startsWith('pending')).length
+    )).catch(() => {})
     loadBranches()
     refreshUnread()
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -222,28 +244,29 @@ export default function SchedulePage({ auth, onLogout }: Props) {
     [weekStart],
   )
 
-  const visibleShifts = useMemo(() => {
-    if (tab === 'personal') {
-      return shifts.filter(s => s.user === auth.userId)
-    }
-    return shifts
-  }, [shifts, tab, auth.userId])
+  const visibleShifts = useMemo(() => shifts.filter(s => {
+    if (tab === 'personal' && s.user !== auth.userId) return false
+    if (tab === 'barista' && usersById[s.user]?.role !== 3) return false
+    if (tab === 'cook' && usersById[s.user]?.role !== 5) return false
+    return userName(s.user).toLowerCase().includes(search.trim().toLowerCase())
+  }), [shifts, tab, usersById, auth.userId, search])
 
   const colleagueNames = useMemo(() => {
     const res: Record<number, string[]> = {}
+    if (tab !== 'personal') return res
     const publishedOthers = shifts.filter(
       s => s.is_published && s.user !== auth.userId,
     )
     for (const s of visibleShifts) {
       const names = new Set<string>()
       for (const o of publishedOthers) {
-        if (overlaps(s, o)) names.add(userName(o.user))
+        if (s.branch === o.branch && overlaps(s, o)) names.add(userName(o.user))
       }
       res[s.id] = Array.from(names)
     }
     return res
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visibleShifts, shifts, auth.userId, usersById])
+  }, [visibleShifts, shifts, auth.userId, usersById, tab])
 
   const totals = useMemo(() => {
     let mins = 0
@@ -270,7 +293,6 @@ export default function SchedulePage({ auth, onLogout }: Props) {
       .listWishes({
         userId: formUser,
         leaveDate: formDate,
-        branchId: selectedBranchId ?? undefined,
       })
       .then(list => {
         if (!cancelled) setWishHint(list)
@@ -288,8 +310,8 @@ export default function SchedulePage({ auth, onLogout }: Props) {
     const firstEmployee = candidates[0] || users[0]
     setEditingShift(null)
     setFormUser(firstEmployee?.id || 0)
-    setFormBranch(firstEmployee?.branch || selectedBranchId || 0)
-    setFormDate(date || weekFrom)
+    setFormBranch(selectedBranchId || firstEmployee?.branch || 0)
+    setFormDate(date || toDateStr(selectedDate))
     setFormStart('09:00')
     setFormEnd('15:00')
     setFormError('')
@@ -363,10 +385,11 @@ export default function SchedulePage({ auth, onLogout }: Props) {
     if (!window.confirm('Отметить сотрудника как не явившегося на смену?')) return
     try {
       await api.markAbsent(shift.id)
+      setShowShiftModal(false)
       await loadData()
       refreshUnread()
     } catch (err: any) {
-      setError(errorText(err))
+      setFormError(errorText(err))
     }
   }
 
@@ -374,10 +397,11 @@ export default function SchedulePage({ auth, onLogout }: Props) {
     if (!window.confirm('Удалить смену?')) return
     try {
       await api.deleteShift(shift.id)
+      setShowShiftModal(false)
       await loadData()
       refreshUnread()
     } catch (err: any) {
-      setError(errorText(err))
+      setFormError(errorText(err))
     }
   }
 
@@ -456,192 +480,143 @@ export default function SchedulePage({ auth, onLogout }: Props) {
     }
   }
 
-  const handleDatePick = (value: string) => {
-    if (!value) return
-    setWeekStart(startOfWeek(parseLocalDate(value)))
+  const employeeIds = [...new Set(visibleShifts.map(s => s.user))]
+  const weekTitle = [days[0], days[6]].map(d =>
+    d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })
+  ).join(' — ')
+
+  async function acceptShift(shift: Shift) {
+    try {
+      await api.acceptShift(shift.id)
+      await loadData()
+    } catch (err) {
+      setError(errorText(err))
+    }
+  }
+
+  function shiftCell(s: Shift) {
+    const branch = branches.find(b => b.id === s.branch)
+    return (
+      <div className={'shift-cell shift-work' + (s.is_published ? '' : ' draft')} key={s.id}>
+        {isManager ? (
+          <button className="shift-time" title="Изменить" onClick={() => openEditShift(s)}>
+            {formatTime(s.dbegin)} – {formatTime(s.dend)}
+          </button>
+        ) : <span>{formatTime(s.dbegin)} – {formatTime(s.dend)}</span>}
+        {branch && <small>{branch.name}</small>}
+        {!s.is_published && <small>Черновик</small>}
+        {s.modified_after_publish && <small>Изменено после публикации</small>}
+        {tab === 'personal' && colleagueNames[s.id]?.length > 0 &&
+          <small className="colleagues">Коллеги: {colleagueNames[s.id].join(', ')}</small>}
+        {s.is_published && s.user === auth.userId && (
+          s.check_user ? <small>Принято</small> :
+            <button onClick={() => acceptShift(s)}>Принять</button>
+        )}
+        {isManager && !s.is_published &&
+          <button onClick={() => publishShift(s)}>Опубликовать</button>}
+      </div>
+    )
   }
 
   return (
-    <div className="schedule-page">
-      <header className="header">
+    <div className="schedule-content">
+      <header className="schedule-header">
         <h1>Расписание</h1>
+        <div className="schedule-tools">
+          {isManager && <button onClick={() => openNewShift()}>Добавить смену</button>}
+          {isManager && <button onClick={openWishesManage}>Пожелания</button>}
+          <button onClick={() => { setWishDate(toDateStr(selectedDate)); setShowWishModal(true) }}>Пожелание</button>
+        </div>
         <div className="header-actions">
-          {isManager && (
-            <button onClick={() => openNewShift()}>Добавить смену</button>
-          )}
-          {isManager && (
-            <button onClick={openWishesManage}>Пожелания</button>
-          )}
-          <button onClick={() => setShowWishModal(true)}>Пожелание</button>
-          <button onClick={openNotices}>
-            Уведомления{unreadCount > 0 ? ` (${unreadCount})` : ''}
+          <button aria-label="Уведомления" onClick={openNotices}>
+            ♧{unreadCount > 0 && <sup>{unreadCount}</sup>}
           </button>
-          <button onClick={onLogout}>Выйти</button>
+          <button aria-label="Профиль" onClick={() => onNavigate('profile')}>
+            <img src="/profile.svg" alt="" className="profile-icon" />
+          </button>
         </div>
       </header>
-
-      <div className="controls">
-        <button onClick={() => setWeekStart(addDays(weekStart, -7))}>
-          ← Пред.
-        </button>
-        <span className="week-label">
-          {weekFrom} — {weekTo}
-        </span>
-        <button onClick={() => setWeekStart(addDays(weekStart, 7))}>
-          След. →
-        </button>
-        <button onClick={() => setWeekStart(startOfWeek(new Date()))}>
-          Текущая
-        </button>
-        <input
-          type="date"
-          value={toDateStr(weekStart)}
-          onChange={e => handleDatePick(e.target.value)}
-          title="Выбрать дату"
-        />
-
-        <select
-          value={selectedBranchId ?? ''}
-          onChange={e =>
-            setSelectedBranchId(e.target.value ? Number(e.target.value) : null)
-          }
-          title="Кофейня"
-        >
-          <option value="">Все кофейни</option>
-          {branches.map(b => (
-            <option key={b.id} value={b.id}>
-              {b.name}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div className="tabs">
-        <button
-          className={tab === 'general' ? 'active' : ''}
-          onClick={() => setTab('general')}
-        >
-          Общее
-        </button>
-        <button
-          className={tab === 'personal' ? 'active' : ''}
-          onClick={() => setTab('personal')}
-        >
-          Личное
-        </button>
-      </div>
-
-      {error && <div className="error">{error}</div>}
-
-      <div className="table-wrapper">
-        {loading ? (
-          <div className="loading">Загрузка…</div>
-        ) : visibleShifts.length === 0 ? (
-          <div className="empty">На этой неделе смен нет</div>
-        ) : (
-          <table className="schedule-table">
-            <thead>
-              <tr>
-                {days.map(d => (
-                  <th key={toDateStr(d)}>
-                    {d.toLocaleDateString('ru-RU', {
-                      weekday: 'short',
-                      day: 'numeric',
-                      month: 'numeric',
+      <main className="schedule-main">
+        <section className="schedule-left">
+          <div className="placeholder-card">
+            <MonthCalendar selectedDate={selectedDate} onDateSelect={setSelectedDate} />
+          </div>
+          <div className="placeholder-card schedule-filters">
+            <h3>Расписание</h3>
+            {filters.map(([value, label]) =>
+              <label key={value}>
+                <input type="radio" name="schedule-filter" value={value} checked={tab === value}
+                       onChange={() => setTab(value)} />
+                {label}
+              </label>
+            )}
+            {branches.length > 0 && (
+              <select aria-label="Кофейня" value={selectedBranchId ?? ''}
+                      onChange={e => setSelectedBranchId(Number(e.target.value) || null)}>
+                <option value="">Все кофейни</option>
+                {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+              </select>
+            )}
+          </div>
+          <div className="placeholder-card statistics-card">
+            <div className="statistics-line">Смен на неделе : <strong>{totals.count}</strong></div>
+            <div className="statistics-line">Общее количество часов :
+              <strong>{totals.hours} ч {pad(totals.minutes)} мин</strong>
+            </div>
+            <button className="statistics-line" onClick={() => onNavigate('swaps')}>
+              Запрос на обмен: <strong className="statistics-requests">{swapCount}</strong>
+            </button>
+          </div>
+        </section>
+        <section className="schedule-right">
+          <div className="schedule-toolbar">
+            <span>{weekTitle}</span>
+            <input type="search" placeholder="Поиск" value={search} onChange={e => setSearch(e.target.value)} />
+          </div>
+          <div className="schedule-table">
+            <div className="week-controls">
+              <button onClick={() => setSelectedDate(addDays(selectedDate, -7))}>← Пред.</button>
+              <button onClick={() => setSelectedDate(todayInMoscow())}>Текущая</button>
+              <button onClick={() => setSelectedDate(addDays(selectedDate, 7))}>След. →</button>
+            </div>
+            {error && <div className="error" role="alert">{error}</div>}
+            {loading ? <div className="schedule-empty">Загрузка…</div> :
+              <div className="schedule-grid">
+                <div className="schedule-grid-empty" />
+                {days.map((d, index) =>
+                  <div className="schedule-day-header" key={index}>
+                    <strong>{pad(d.getDate())}</strong>
+                    <span>{['Пн','Вт','Ср','Чт','Пт','Сб','Вс'][index]}</span>
+                  </div>
+                )}
+                {employeeIds.length === 0 && !error &&
+                  <div className="schedule-empty">На этой неделе смен нет</div>}
+                {employeeIds.map(id => (
+                  <div className="schedule-row" key={id}>
+                    <div className="employee-info">
+                      <span>{userName(id)}</span>
+                      <small>{ROLE_LABELS[usersById[id]?.role]}</small>
+                    </div>
+                    {days.map(d => {
+                      const date = toDateStr(d)
+                      const shifts = visibleShifts.filter(s => s.user === id && s.date_shift === date)
+                      return shifts.length
+                        ? <div className="shift-stack" key={date}>{shifts.map(shiftCell)}</div>
+                        : <div className="shift-cell shift-off" key={date}>Выходной</div>
                     })}
-                  </th>
+                  </div>
                 ))}
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                {days.map(d => {
-                  const dayStr = toDateStr(d)
-                  const dayShifts = visibleShifts.filter(
-                    s => s.date_shift === dayStr,
-                  )
-                  return (
-                    <td key={dayStr}>
-                      {dayShifts.map(s => (
-                        <div
-                          key={s.id}
-                          className={`shift-card ${!s.is_published ? 'draft' : ''}`}
-                          onClick={() => isManager && openEditShift(s)}
-                          style={{ cursor: isManager ? 'pointer' : 'default' }}
-                        >
-                          <div className="name">
-                            {userLabel(s.user)}
-                          </div>
-                          <div className="time">
-                            {formatTime(s.dbegin)}–{formatTime(s.dend)}
-                          </div>
-
-                          {s.branch && usersById[s.user]?.branch_name && (
-                            <div className="branch-name">
-                              {usersById[s.user].branch_name}
-                            </div>
-                          )}
-
-                          {!s.is_published && (
-                            <div className="draft-label">Черновик</div>
-                          )}
-                          {s.is_published && s.modified_after_publish && (
-                            <div className="draft-label">
-                              Изменено после публикации
-                            </div>
-                          )}
-
-                          {tab === 'personal' &&
-                            colleagueNames[s.id]?.length > 0 && (
-                              <div className="colleagues">
-                                Коллеги: {colleagueNames[s.id].join(', ')}
-                              </div>
-                            )}
-
-                          {isManager && (
-                            <div
-                              className="actions"
-                              onClick={e => e.stopPropagation()}
-                            >
-                              <button onClick={() => openEditShift(s)}>
-                                Изменить
-                              </button>
-                              {!s.is_published && (
-                                <button onClick={() => publishShift(s)}>
-                                  Опубликовать
-                                </button>
-                              )}
-                              <button onClick={() => markAbsent(s)}>
-                                Не пришёл
-                              </button>
-                              <button onClick={() => deleteShift(s)}>
-                                Удалить
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                    </td>
-                  )
-                })}
-              </tr>
-            </tbody>
-          </table>
-        )}
-      </div>
-
-      {!loading && (
-        <div className="totals">
-          Итого: {totals.count} смен, {totals.hours} ч{' '}
-          {String(totals.minutes).padStart(2, '0')} мин
-        </div>
-      )}
+              </div>
+            }
+          </div>
+        </section>
+      </main>
 
       {/* Модалка смены */}
       {showShiftModal && (
-        <div className="modal-backdrop" onClick={() => setShowShiftModal(false)}>
+        <div className="feature-overlay" onClick={() => setShowShiftModal(false)}>
           <form
-            className="modal"
+            className="feature-form"
             onSubmit={saveShift}
             onClick={e => e.stopPropagation()}
           >
@@ -655,7 +630,7 @@ export default function SchedulePage({ auth, onLogout }: Props) {
                   const uid = Number(e.target.value)
                   setFormUser(uid)
                   const u = usersById[uid]
-                  if (u?.branch) setFormBranch(u.branch)
+                  if (!selectedBranchId && u?.branch) setFormBranch(u.branch)
                 }}
               >
                 <option value={0}>— выберите —</option>
@@ -722,6 +697,13 @@ export default function SchedulePage({ auth, onLogout }: Props) {
               </div>
             )}
 
+            {editingShift && (
+              <div className="modal-actions">
+                {editingShift.is_published &&
+                  <button type="button" onClick={() => markAbsent(editingShift)}>Не пришёл</button>}
+                <button type="button" onClick={() => deleteShift(editingShift)}>Удалить</button>
+              </div>
+            )}
             {formError && <div className="error">{formError}</div>}
 
             <div className="modal-actions">
@@ -741,9 +723,9 @@ export default function SchedulePage({ auth, onLogout }: Props) {
 
       {/* Модалка пожелания (сотрудник/управляющий) */}
       {showWishModal && (
-        <div className="modal-backdrop" onClick={() => setShowWishModal(false)}>
+        <div className="feature-overlay" onClick={() => setShowWishModal(false)}>
           <form
-            className="modal"
+            className="feature-form"
             onSubmit={submitWish}
             onClick={e => e.stopPropagation()}
           >
@@ -788,11 +770,11 @@ export default function SchedulePage({ auth, onLogout }: Props) {
       {/* Модалка управления пожеланиями (управляющий) */}
       {showWishesManageModal && (
         <div
-          className="modal-backdrop"
+          className="feature-overlay"
           onClick={() => setShowWishesManageModal(false)}
         >
           <div
-            className="modal"
+            className="feature-form"
             onClick={e => e.stopPropagation()}
             style={{ maxWidth: 600 }}
           >
@@ -838,11 +820,11 @@ export default function SchedulePage({ auth, onLogout }: Props) {
       {/* Модалка уведомлений */}
       {showNoticesModal && (
         <div
-          className="modal-backdrop"
+          className="feature-overlay"
           onClick={() => setShowNoticesModal(false)}
         >
           <div
-            className="modal"
+            className="feature-form"
             onClick={e => e.stopPropagation()}
             style={{ maxWidth: 600 }}
           >

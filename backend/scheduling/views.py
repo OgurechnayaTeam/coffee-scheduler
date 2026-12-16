@@ -1,7 +1,7 @@
 import csv
+from copy import copy
 
 from django.contrib.auth import authenticate
-from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.http import HttpResponse
@@ -10,7 +10,8 @@ from django.utils.dateparse import parse_date
 
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.generics import get_object_or_404
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -167,21 +168,32 @@ class LoginView(APIView):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
+def visible_shifts(user):
+    qs = Shift.objects.all()
+    return qs if getattr(user, "role", None) == User.Role.MANAGER else qs.filter(is_published=True)
+
+
+def cancel_pending_swaps(shift_ids):
+    ShiftSwapRequest.objects.filter(
+        shift_id__in=shift_ids,
+        status__in=[
+            ShiftSwapRequest.Status.PENDING, ShiftSwapRequest.Status.PENDING_COLLEAGUE,
+            ShiftSwapRequest.Status.PENDING_MANAGER,
+        ],
+    ).update(status=ShiftSwapRequest.Status.REJECTED)
+
+
 class ShiftViewSet(viewsets.ModelViewSet):
     queryset = Shift.objects.select_related("user", "create_user", "branch").all()
     serializer_class = ShiftSerializer
 
     def get_permissions(self):
-        if self.action in ("list", "retrieve"):
+        if self.action in ("list", "retrieve", "accept"):
             return [IsAuthenticatedOnly()]
         return [IsManager()]
 
     def get_queryset(self):
-        qs = super().get_queryset()
-        user = self.request.user
-        if getattr(user, "role", None) != User.Role.MANAGER:
-            qs = qs.filter(is_published=True)
-
+        qs = visible_shifts(self.request.user).select_related("user", "create_user", "branch")
         branch_id = self.request.query_params.get("branch")
         if branch_id:
             qs = qs.filter(branch_id=branch_id)
@@ -201,7 +213,11 @@ class ShiftViewSet(viewsets.ModelViewSet):
     @transaction.atomic
     def perform_create(self, serializer):
         try:
-            shift = serializer.save(create_user=self.request.user)
+            published = serializer.validated_data.get("is_published", False)
+            shift = serializer.save(
+                create_user=self.request.user,
+                published_at=timezone.now() if published else None,
+            )
             if not shift.branch_id and shift.user.branch_id:
                 shift.branch_id = shift.user.branch_id
                 shift.save(update_fields=["branch"])
@@ -225,23 +241,28 @@ class ShiftViewSet(viewsets.ModelViewSet):
 
     @transaction.atomic
     def perform_update(self, serializer):
-        old = Shift.objects.select_related("user").get(pk=serializer.instance.pk)
+        old = Shift.objects.select_for_update().get(pk=serializer.instance.pk)
+        serializer.instance = copy(old)
         old_data = shift_snapshot(old)
         try:
             shift = serializer.save()
             changed = any([
                 old.user_id != shift.user_id,
+                old.branch_id != shift.branch_id,
                 old.date_shift != shift.date_shift,
                 old.dbegin != shift.dbegin,
                 old.dend != shift.dend,
             ])
+            if changed or not shift.is_published:
+                cancel_pending_swaps([shift.pk])
+                shift.check_user = False
             shift.version = old.version + 1
             if shift.is_published and not old.is_published:
                 shift.published_at = timezone.now()
                 shift.modified_after_publish = False
             elif old.is_published and changed:
                 shift.modified_after_publish = True
-            shift.save(update_fields=["version", "published_at", "modified_after_publish"])
+            shift.save(update_fields=["version", "published_at", "modified_after_publish", "check_user"])
 
             ShiftHistory.objects.create(
                 shift=shift,
@@ -273,15 +294,32 @@ class ShiftViewSet(viewsets.ModelViewSet):
             changed_by=request.user,
             old_data=old_data,
         )
-        notify(
-            shift.user,
-            "Смена удалена",
-            f"Смена {shift.date_shift} была удалена",
-            shift=None,
-            create_user=request.user,
-        )
+        if shift.is_published:
+            notify(
+                shift.user,
+                "Смена удалена",
+                f"Смена {shift.date_shift} была удалена",
+                shift=None,
+                create_user=request.user,
+            )
         shift.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=True, methods=["post"])
+    @transaction.atomic
+    def accept(self, request, pk=None):
+        shift = get_object_or_404(Shift.objects.select_for_update(), pk=pk, is_published=True)
+        if shift.user_id != request.user.pk:
+            return Response({"error": "Можно принять только свою смену"}, status=403)
+        if shift.check_user:
+            return Response({"message": "Эта смена уже была принята ранее."})
+        shift.check_user = True
+        shift.save(update_fields=["check_user"])
+        ShiftHistory.objects.create(
+            shift=shift, changed_by=request.user, action=ShiftHistory.ActionType.UPDATED,
+            old_data={"check_user": False}, new_data={"check_user": True},
+        )
+        return Response({"message": "Смена успешно принята", "shift_id": shift.pk, "check_user": True})
 
     @action(detail=False, methods=["post"], permission_classes=[IsManager])
     def publish_all(self, request):
@@ -304,8 +342,9 @@ class ShiftViewSet(viewsets.ModelViewSet):
         return Response({"message": f"Опубликовано {count} смен"})
 
     @action(detail=True, methods=["post"], permission_classes=[IsManager])
+    @transaction.atomic
     def mark_absent(self, request, pk=None):
-        shift = self.get_object()
+        shift = get_object_or_404(Shift.objects.select_for_update(), pk=pk, is_published=True)
         if ShiftVisit.objects.filter(shift=shift, user=shift.user).exclude(
             status=ShiftVisit.Status.ABSENT
         ).exists():
@@ -338,20 +377,35 @@ class ShiftVisitViewSet(viewsets.ModelViewSet):
     serializer_class = ShiftVisitSerializer
     permission_classes = [IsAuthenticatedOnly]
 
+    def get_permissions(self):
+        if self.action in ("create", "update", "partial_update", "destroy"):
+            return [IsManager()]
+        return super().get_permissions()
+
     def get_queryset(self):
         qs = super().get_queryset()
         user = self.request.user
         if getattr(user, "role", None) != User.Role.MANAGER:
-            qs = qs.filter(user=user)
+            qs = qs.filter(user=user, shift__is_published=True)
         return qs
 
     @action(detail=False, methods=["post"], permission_classes=[IsAuthenticated])
+    @transaction.atomic
     def check_in(self, request):
         user = request.user
         now = timezone.now()
         today = timezone.localdate()
 
-        shift = Shift.objects.filter(user=user, date_shift=today).first()
+        shifts = Shift.objects.select_for_update().filter(
+            user=user, date_shift=today, is_published=True,
+        )
+        if "shift" in request.data:
+            try:
+                shift_id = int(request.data["shift"])
+            except (TypeError, ValueError):
+                raise ValidationError({"shift": "Укажите номер смены"})
+            shifts = shifts.filter(pk=shift_id)
+        shift = shifts.first()
         if not shift:
             return Response(
                 {"error": "У вас нет запланированной смены на сегодня."},
@@ -395,6 +449,8 @@ class ShiftVisitViewSet(viewsets.ModelViewSet):
                 {"error": "Вы не можете завершить чужую смену"},
                 status=status.HTTP_403_FORBIDDEN,
             )
+        if visit.status == ShiftVisit.Status.ABSENT:
+            return Response({"error": "Отмечена неявка"}, status=400)
         if visit.dend is not None:
             return Response(
                 {"error": "Смена уже завершена"},
@@ -422,9 +478,31 @@ class ShiftSwapRequestViewSet(viewsets.ModelViewSet):
             qs = qs.filter(Q(requested_by=user) | Q(offered_to=user))
         return qs
 
+    def editable_offer(self, pk):
+        offer = get_object_or_404(ShiftSwapRequest.objects.select_for_update(), pk=pk)
+        if offer.requested_by_id != self.request.user.pk:
+            raise PermissionDenied("Изменять запрос может только автор")
+        if offer.status not in (ShiftSwapRequest.Status.PENDING, ShiftSwapRequest.Status.PENDING_COLLEAGUE):
+            raise ValidationError("Запрос уже обработан")
+        return offer
+
+    @transaction.atomic
+    def perform_update(self, serializer):
+        serializer.instance = self.editable_offer(serializer.instance.pk)
+        serializer.save(status=ShiftSwapRequest.Status.PENDING_COLLEAGUE, colleague_accepted=False)
+
+    @transaction.atomic
+    def perform_destroy(self, instance):
+        self.editable_offer(instance.pk).delete()
+
     @transaction.atomic
     def perform_create(self, serializer):
+        shift = get_object_or_404(
+            Shift.objects.select_for_update(), pk=serializer.validated_data["shift"].pk,
+            user=self.request.user, is_published=True,
+        )
         swap = serializer.save(
+            requested_by=self.request.user, shift=shift,
             status=ShiftSwapRequest.Status.PENDING_COLLEAGUE,
             colleague_accepted=False,
         )
@@ -445,8 +523,9 @@ class ShiftSwapRequestViewSet(viewsets.ModelViewSet):
         )
 
     @action(detail=True, methods=["post"], permission_classes=[IsAuthenticated])
+    @transaction.atomic
     def accept(self, request, pk=None):
-        swap = self.get_object()
+        swap = get_object_or_404(self.get_queryset().select_for_update(of=("self",)), pk=pk)
         if swap.offered_to_id != request.user.id:
             return Response(
                 {"error": "Только приглашённый сотрудник может согласиться"},
@@ -470,8 +549,9 @@ class ShiftSwapRequestViewSet(viewsets.ModelViewSet):
         return Response(ShiftSwapRequestSerializer(swap).data)
 
     @action(detail=True, methods=["post"], permission_classes=[IsAuthenticated])
+    @transaction.atomic
     def reject(self, request, pk=None):
-        swap = self.get_object()
+        swap = get_object_or_404(self.get_queryset().select_for_update(of=("self",)), pk=pk)
         user = request.user
         if user.id not in (swap.offered_to_id, swap.requested_by_id) and getattr(
             user, "role", None
@@ -500,8 +580,19 @@ class ShiftSwapRequestViewSet(viewsets.ModelViewSet):
         return Response(ShiftSwapRequestSerializer(swap).data)
 
     @action(detail=True, methods=["post"], permission_classes=[IsManager])
+    @transaction.atomic
     def approve(self, request, pk=None):
-        swap = self.get_object()
+        # Lock shifts in a consistent order before locking any competing offers.
+        offer = self.get_object()
+        candidates = list(Shift.objects.select_for_update().filter(
+            Q(pk=offer.shift_id) |
+            Q(user_id=offer.offered_to_id, date_shift=offer.shift.date_shift, is_published=True)
+        ).order_by("pk"))
+        swap = get_object_or_404(ShiftSwapRequest.objects.select_for_update(), pk=pk)
+        shift_a = next((s for s in candidates if s.pk == swap.shift_id), None)
+        if (not shift_a or shift_a.user_id != swap.requested_by_id or not shift_a.is_published
+                or swap.offered_to_id != offer.offered_to_id):
+            return Response({"error": "Смена уже изменена"}, status=400)
         if swap.status not in (
             ShiftSwapRequest.Status.PENDING_MANAGER,
             ShiftSwapRequest.Status.PENDING,
@@ -511,12 +602,8 @@ class ShiftSwapRequestViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        shift_a = swap.shift
-        shift_b = Shift.objects.filter(
-            user=swap.offered_to,
-            date_shift=shift_a.date_shift,
-        ).exclude(pk=shift_a.pk).first()
-
+        shift_b = min((s for s in candidates if s.pk != shift_a.pk),
+                      key=lambda s: s.dbegin, default=None)
         exclude_ids = [shift_a.pk]
         if shift_b:
             exclude_ids.append(shift_b.pk)
@@ -534,44 +621,25 @@ class ShiftSwapRequestViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        old_a = shift_snapshot(shift_a)
-        old_b = shift_snapshot(shift_b) if shift_b else None
-
-        try:
-            with transaction.atomic():
-                if shift_b:
-                    shift_a.user = swap.offered_to
-                    shift_b.user = swap.requested_by
-                    shift_a.save()
-                    shift_b.save()
-                    ShiftHistory.objects.create(
-                        shift=shift_a,
-                        action=ShiftHistory.ActionType.SWAPPED,
-                        changed_by=request.user,
-                        old_data=old_a,
-                        new_data=shift_snapshot(shift_a),
-                    )
-                    ShiftHistory.objects.create(
-                        shift=shift_b,
-                        action=ShiftHistory.ActionType.SWAPPED,
-                        changed_by=request.user,
-                        old_data=old_b,
-                        new_data=shift_snapshot(shift_b),
-                    )
-                else:
-                    shift_a.user = swap.offered_to
-                    shift_a.save()
-                    ShiftHistory.objects.create(
-                        shift=shift_a,
-                        action=ShiftHistory.ActionType.SWAPPED,
-                        changed_by=request.user,
-                        old_data=old_a,
-                        new_data=shift_snapshot(shift_a),
-                    )
-                swap.status = ShiftSwapRequest.Status.APPROVED
-                swap.save()
-        except DjangoValidationError as e:
-            return Response({"error": e.messages}, status=status.HTTP_400_BAD_REQUEST)
+        changes = [(shift_a, swap.offered_to_id)]
+        if shift_b:
+            changes.append((shift_b, swap.requested_by_id))
+        if ShiftVisit.objects.filter(shift_id__in=exclude_ids).exists():
+            return Response({"error": "По смене уже есть отметка"}, status=400)
+        for shift, user_id in changes:
+            before = shift_snapshot(shift)
+            shift.user_id = user_id
+            shift.check_user = False
+            shift.version += 1
+            shift.modified_after_publish = True
+            shift.save()
+            ShiftHistory.objects.create(
+                shift=shift, action=ShiftHistory.ActionType.SWAPPED,
+                changed_by=request.user, old_data=before, new_data=shift_snapshot(shift),
+            )
+        swap.status = ShiftSwapRequest.Status.APPROVED
+        swap.save(update_fields=["status"])
+        cancel_pending_swaps(exclude_ids)
 
         notify(
             swap.requested_by,
@@ -741,7 +809,7 @@ class ShiftHistoryViewSet(viewsets.ReadOnlyModelViewSet):
         qs = super().get_queryset()
         user = self.request.user
         if getattr(user, "role", None) != User.Role.MANAGER:
-            qs = qs.filter(Q(shift__user=user) | Q(changed_by=user))
+            qs = qs.filter(Q(shift__user=user) | Q(changed_by=user), shift__is_published=True)
         return qs
 
 
@@ -768,7 +836,7 @@ class HoursStatsView(APIView):
                 return Response({"error": "Нет доступа"}, status=status.HTTP_403_FORBIDDEN)
             user_id = user.id
 
-        shifts = Shift.objects.select_related("user").all()
+        shifts = visible_shifts(user).select_related("user")
         if from_date:
             shifts = shifts.filter(date_shift__gte=from_date)
         if to_date:
@@ -779,6 +847,9 @@ class HoursStatsView(APIView):
             shifts = shifts.filter(user_id=user_id)
 
         visits = ShiftVisit.objects.select_related("user", "shift").filter(shift__in=shifts)
+
+        if not is_manager:
+            visits = visits.filter(user=user)
 
         user_ids = set(shifts.values_list("user_id", flat=True)) | set(
             visits.values_list("user_id", flat=True)
@@ -798,6 +869,9 @@ class HoursStatsView(APIView):
             if not employee:
                 continue
             u_shifts = shifts.filter(user_id=uid)
+            branch_names = u_shifts.exclude(branch=None).order_by("branch__name").values_list(
+                "branch__name", flat=True
+            ).distinct()
             planned = sum(
                 (s.dend - s.dbegin).total_seconds() / 60 for s in u_shifts
             )
@@ -814,7 +888,7 @@ class HoursStatsView(APIView):
             row = {
                 "user_id": uid,
                 "user": str(employee),
-                "branch": employee.branch.name if employee.branch else None,
+                "branch": ", ".join(branch_names) or None,
                 "planned_minutes": round(planned),
                 "actual_minutes": round(actual),
                 "late_minutes": late,

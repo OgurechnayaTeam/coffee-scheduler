@@ -48,7 +48,7 @@ export default function ProfilePage({ auth }: Props) {
 
   if (loading) {
     return (
-      <div className="schedule-page">
+      <div className="feature-page">
         <div className="loading">Загрузка…</div>
       </div>
     )
@@ -56,7 +56,7 @@ export default function ProfilePage({ auth }: Props) {
 
   if (error) {
     return (
-      <div className="schedule-page">
+      <div className="feature-page">
         <div className="error">{error}</div>
       </div>
     )
@@ -65,7 +65,7 @@ export default function ProfilePage({ auth }: Props) {
   if (!me) return null
 
   return (
-    <div className="schedule-page">
+    <div className="feature-page">
       <header className="header">
         <h1>Профиль сотрудника</h1>
       </header>
@@ -88,7 +88,7 @@ export default function ProfilePage({ auth }: Props) {
         <div className="empty">Нет записей</div>
       ) : (
         <div className="table-wrapper">
-          <table className="schedule-table">
+          <table className="feature-table">
             <thead>
               <tr>
                 <th>Дата</th>
@@ -112,7 +112,7 @@ export default function ProfilePage({ auth }: Props) {
         <div className="empty">Нет записей</div>
       ) : (
         <div className="table-wrapper">
-          <table className="schedule-table">
+          <table className="feature-table">
             <thead>
               <tr>
                 <th>Дата</th>

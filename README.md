@@ -7,8 +7,8 @@ Coffee Scheduler is a student project for planning shifts in a small café chain
 ## Current status
 
 - **Sign-in** uses the Django API. Create manager and employee accounts in Django admin.
-- **The schedule and staff directory use sample data.** You can filter shifts, view planned hours and search for employees. Switching weeks repeats the same shifts. Edits to employee cards disappear when you leave the page.
-- **The API** stores shifts and employee preferences. Django checks that shifts end after they start and that shifts for the same employee do not overlap.
+- **The schedule** loads shifts for the selected week from Django. Managers can review preferences and create, edit and publish shifts. Employees can confirm published shifts and see their planned hours and colleagues. Use the menu in the sidebar for profiles, attendance, swaps and hours reports.
+- **The staff directory** still uses sample data. You can search and edit employee cards until you leave the page. Use Django admin to edit real accounts and assign the Barista or Cook role for the schedule filters.
 
 Use test data only. The API does not yet enforce all role restrictions.
 
