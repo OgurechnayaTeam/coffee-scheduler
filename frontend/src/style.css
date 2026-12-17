@@ -1,1 +1,12 @@
 :root{font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}body{background:#f7f5f1;color:#28231f}.card{border:1px solid #e8e1d8;border-radius:1rem}
+
+:root {
+    --coffee-ink: #302016;
+    --coffee-action: #60351f;
+    --coffee-hover: #422314;
+}
+
+:focus-visible {
+    outline: 2px solid white;
+    box-shadow: 0 0 0 4px var(--coffee-ink);
+}

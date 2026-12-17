@@ -17,7 +17,7 @@
     background: #c1b4a5;
     border-radius: 44px;
     box-shadow: 0 20px 28px rgba(0, 0, 0, 0.23);
-    color: white;
+    color: var(--coffee-ink);
 }
 
 .login-logo {
@@ -46,16 +46,16 @@
     width: 100%;
     height: 40px;
     padding: 0 12px;
-    border: 1px solid white;
+    border: 1px solid var(--coffee-action);
     border-radius: 22px;
     background: rgba(255, 255, 255, 0.12);
-    color: white;
+    color: var(--coffee-ink);
     font-size: 22px;
     outline-offset: 3px;
 }
 
 .login-fields input::placeholder {
-    color: white;
+    color: var(--coffee-ink);
     opacity: 0.95;
 }
 
@@ -68,7 +68,7 @@
 .user-icon {
     width: 38px;
     height: 38px;
-    border: 1px solid white;
+    border: 1px solid var(--coffee-action);
     border-radius: 50%;
     display: flex;
     align-items: center;
@@ -87,15 +87,16 @@
 
 .login-actions button {
     cursor: pointer;
-    color: white;
+    color: var(--coffee-ink);
     border: none;
 }
 
 .login-actions button[type="submit"] {
+    color: white;
     width: 187px;
     height: 44px;
     border-radius: 24px;
-    background: #91a4ce;
+    background: var(--coffee-action);
     font-size: 16px;
 }
 
@@ -156,10 +157,10 @@
     padding: 28px 30px 18px;
 
     background: rgba(240, 240, 242, 0.65);
-    border: 1.5px solid #91a4ce;
+    border: 1.5px solid var(--coffee-action);
     border-radius: 42px;
 
-    color: #62574f;
+    color: var(--coffee-ink);
     font-size: 16px;
     line-height: 1.7;
 }
@@ -177,12 +178,14 @@
     border: none;
     border-radius: 20px;
 
-    background: #91a4ce;
+    background: var(--coffee-action);
     color: white;
     font-size: 15px;
     cursor: pointer;
 }
 
 .login-error-modal button:hover {
-    background: #7e93bf;
+    background: var(--coffee-hover);
 }
+
+.login-profile-icon { filter: brightness(0.2); }
