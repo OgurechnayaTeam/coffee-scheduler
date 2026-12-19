@@ -1,5 +1,7 @@
 # Coffee Scheduler
 
+[Deploy the demo on GitHub Pages, Render and Neon](DEPLOYMENT.md)
+
 [Русская версия](README.ru.md) · [Feature roadmap (RU)](ROADMAP.md) · [Latest release](https://github.com/OgurechnayaTeam/coffee-scheduler/releases/latest)
 
 Coffee Scheduler is a student project for planning shifts in a small café chain. The goal is for a manager to schedule shifts around employee preferences and for baristas to check their hours and see who works alongside them.
