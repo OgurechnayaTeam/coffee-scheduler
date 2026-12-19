@@ -229,3 +229,5 @@ node_modules/
 # macOS
 .DS_Store
 
+backend/staticfiles/
+*.tsbuildinfo

@@ -26,7 +26,7 @@ export default function Sidebar({ currentPage, onNavigate, onLogout }: SidebarPr
       if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false)
     }}>
       <div className="sidebar-logo">
-        <img src="/coffee-cup.svg" alt="FamilyCoffee" className="sidebar-logo-icon" />
+        <img src="./coffee-cup.svg" alt="FamilyCoffee" className="sidebar-logo-icon" />
       </div>
       <div className="menu-anchor">
         <button className="sidebar-button" aria-label="Меню" aria-expanded={open}
@@ -41,11 +41,11 @@ export default function Sidebar({ currentPage, onNavigate, onLogout }: SidebarPr
       {(['schedule', 'users'] as const).map(page =>
         <button key={page} className={'sidebar-button' + (currentPage === page ? ' active' : '')}
                 onClick={() => navigate(page)} aria-label={links[page]}>
-          <img src={page === 'schedule' ? '/coffee.svg' : '/users.svg'} alt="" className="sidebar-icon" />
+          <img src={page === 'schedule' ? './coffee.svg' : './users.svg'} alt="" className="sidebar-icon" />
         </button>
       )}
       <button onClick={onLogout} className="sidebar-button logout" aria-label="Выход">
-        <img src="/exit.svg" alt="" className="sidebar-icon" />
+        <img src="./exit.svg" alt="" className="sidebar-icon" />
       </button>
     </aside>
   )

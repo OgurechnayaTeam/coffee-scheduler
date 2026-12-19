@@ -64,7 +64,7 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
 
                         <span className="user-icon" aria-hidden="true">
               <img
-                  src="/profile.svg"
+                  src="./profile.svg"
                   alt="Профиль"
                   className="login-profile-icon"
               />

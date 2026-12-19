@@ -613,7 +613,7 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
             ♧{unreadCount > 0 && <sup>{unreadCount}</sup>}
           </button>
           <button aria-label="Профиль" onClick={() => onNavigate('profile')}>
-            <img src="/profile.svg" alt="" className="profile-icon" />
+            <img src="./profile.svg" alt="" className="profile-icon" />
           </button>
         </div>
       </header>
