@@ -20,7 +20,7 @@ The interface is in Russian. The first sign-in may take up to a minute while the
 
 <a href="docs/demo-schedule.png"><img src="docs/demo-schedule.png" width="560" alt="Manager schedule for December 14–20 showing 11 shifts across two cafés and 62 hours 30 minutes planned."></a>
 
-[User guide (RU)](USAGE.ru.md) · [Roadmap (RU)](ROADMAP.md) · [Deployment](DEPLOYMENT.md) · [Releases](https://github.com/OgurechnayaTeam/coffee-scheduler/releases/latest)
+[User guide (RU)](USAGE.ru.md) · [Roadmap](ROADMAP.en.md) · [Deployment](DEPLOYMENT.md) · [Releases](https://github.com/OgurechnayaTeam/coffee-scheduler/releases/latest)
 
 ## Current status
 
@@ -67,7 +67,7 @@ Without Docker, activate the virtual environment in `backend/`, run `python mana
 
 The command creates two cafés, six accounts and 24 shifts around today. Sign in to the [web app](http://localhost:5173/) as `demo_manager`, `demo_anna` (barista) or `demo_ivan` (cook). Save the shared password printed on the first run. To supply your own, set `DEMO_PASSWORD` in the backend environment before running the command.
 
-Rerunning with the same logins leaves existing data and passwords untouched. To add a separate dataset, append `--prefix training` for logins such as `training_anna`. Use `--date YYYY-MM-DD` to choose a different reference day. See the [roadmap scenarios](ROADMAP.md#проверка-после-загрузки-данных) for examples.
+Rerunning with the same logins leaves existing data and passwords untouched. To add a separate dataset, append `--prefix training` for logins such as `training_anna`. Use `--date YYYY-MM-DD` to choose a different reference day. See the [test scenarios (RU)](USAGE.ru.md#проверка-после-загрузки-данных) for examples.
 
 ## Develop without Docker
 
