@@ -1,6 +1,6 @@
 import MonthCalendar from '../components/MonthCalendar'
 import type { Page } from '../components/Sidebar'
-import { useCallback, useEffect, useMemo, useRef, useState, FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, FormEvent } from 'react'
 import {
   api,
   Branch,
@@ -17,6 +17,14 @@ import {
 interface Props {
   auth: AuthState
   onNavigate: (page: Page) => void
+}
+
+const mobileScreen = window.matchMedia('(max-width: 768px)')
+const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
+
+function subscribeScreen(onChange: () => void) {
+  mobileScreen.addEventListener('change', onChange)
+  return () => mobileScreen.removeEventListener('change', onChange)
 }
 
 const TZ = 'Europe/Moscow'
@@ -117,6 +125,8 @@ const filters = [
 
 export default function SchedulePage({ auth, onNavigate }: Props) {
   const [selectedDate, setSelectedDate] = useState(todayInMoscow)
+  const mobile = useSyncExternalStore(subscribeScreen, () => mobileScreen.matches)
+  const selectedDay = toDateStr(selectedDate)
   const weekStart = useMemo(() => startOfWeek(selectedDate), [selectedDate])
   const [search, setSearch] = useState('')
   const [swapCount, setSwapCount] = useState(0)
@@ -388,6 +398,10 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
         await api.createShift(payload)
       }
       setShowShiftModal(false)
+      if (mobile && formDate !== selectedDay) {
+        setSelectedDate(parseLocalDate(formDate))
+        if (formDate < weekFrom || formDate > weekTo) return
+      }
       await loadData()
     } catch (err: any) {
       setFormError(errorText(err))
@@ -507,6 +521,7 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
     }
   }
 
+  const dayShifts = visibleShifts.filter(s => s.date_shift === selectedDay)
   const employeeIds = [...new Set(visibleShifts.map(s => s.user))]
   const weekTitle = [days[0], days[6]].map(d =>
     d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })
@@ -527,19 +542,20 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
     return (
       <div className={'shift-cell shift-work' + (s.is_published ? '' : ' draft')} key={s.id}>
         {isManager ? (
-          <button className="shift-time" title="Изменить" onClick={() => openEditShift(s)}>
+          <button className="shift-time" title={s.has_attendance ? 'Просмотр' : 'Изменить'} onClick={() => openEditShift(s)}>
             {formatTime(s.dbegin)} – {formatTime(s.dend)}
+            {mobile && (s.has_attendance ? ' · Просмотр' : ' · Изменить')}
           </button>
         ) : <span>{formatTime(s.dbegin)} – {formatTime(s.dend)}</span>}
-        {branch && <small>{branch.name}</small>}
+        {(branch || mobile) && <small>{branch?.name || 'Кофейня не указана'}</small>}
+        {mobile && s.is_published && <small>{s.check_user ? 'Смена принята' : 'Опубликовано'}</small>}
         {!s.is_published && <small>Черновик</small>}
         {s.modified_after_publish && <small>Изменено после публикации</small>}
         {tab === 'personal' && colleagueNames[s.id]?.length > 0 &&
           <small className="colleagues">Коллеги: {colleagueNames[s.id].join(', ')}</small>}
-        {s.is_published && s.user === auth.userId && (
-          s.check_user ? <small>Принято</small> :
-            <button onClick={() => acceptShift(s)}>Принять</button>
-        )}
+        {!mobile && s.is_published && s.user === auth.userId && s.check_user && <small>Принято</small>}
+        {s.is_published && s.user === auth.userId && !s.check_user &&
+          <button onClick={() => acceptShift(s)}>Принять</button>}
         {isManager && !s.is_published &&
           <button onClick={() => publishShift(s)}>Опубликовать</button>}
       </div>
@@ -566,9 +582,16 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
       </header>
       <main className="schedule-main">
         <section className="schedule-left">
-          <div className="placeholder-card">
-            <MonthCalendar selectedDate={selectedDate} onDateSelect={setSelectedDate} />
-          </div>
+          {mobile ? (
+            <details className="placeholder-card mobile-calendar">
+              <summary>Календарь на месяц</summary>
+              <MonthCalendar selectedDate={selectedDate} onDateSelect={setSelectedDate} />
+            </details>
+          ) : (
+            <div className="placeholder-card">
+              <MonthCalendar selectedDate={selectedDate} onDateSelect={setSelectedDate} />
+            </div>
+          )}
           <div className="placeholder-card schedule-filters">
             <h3>Расписание</h3>
             {filters.map(([value, label]) =>
@@ -587,9 +610,9 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
             )}
           </div>
           <div className="placeholder-card statistics-card">
-            <div className="statistics-line">Смен на неделе : <strong>{totals.count}</strong></div>
-            <div className="statistics-line">Общее количество часов :
-              <strong>{totals.hours} ч {pad(totals.minutes)} мин</strong>
+            <div className="statistics-line">Смен на неделе : <strong>{loading || loadError ? '—' : totals.count}</strong></div>
+            <div className="statistics-line">Плановые часы:
+              <strong>{loading || loadError ? '—' : `${totals.hours} ч ${pad(totals.minutes)} мин`}</strong>
             </div>
             <button className="statistics-line" onClick={() => onNavigate('swaps')}>
               Запрос на обмен: <strong className="statistics-requests">{swapCount}</strong>
@@ -607,14 +630,37 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
               <button onClick={() => setSelectedDate(todayInMoscow())}>Текущая</button>
               <button onClick={() => setSelectedDate(addDays(selectedDate, 7))}>След. →</button>
             </div>
+            {mobile && (
+              <div className="day-picker" role="group" aria-label="День недели">
+                {days.map((day, index) => (
+                  <button key={toDateStr(day)} aria-pressed={toDateStr(day) === selectedDay}
+                          aria-label={day.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })}
+                          onClick={() => setSelectedDate(day)}>
+                    {weekdays[index]}<strong>{pad(day.getDate())}</strong>
+                  </button>
+                ))}
+              </div>
+            )}
             {(error || loadError) && <div className="error" role="alert">{error || loadError}</div>}
             {loading ? <div className="schedule-empty">Загрузка…</div> :
+              mobile ? (
+                <div className="day-schedule" aria-live="polite">
+                  {!dayShifts.length && !loadError && <p>На этот день смен нет</p>}
+                  {dayShifts.map(shift => (
+                    <article key={shift.id}>
+                      <strong>{userName(shift.user)}</strong>
+                      <div>{usersById[shift.user] && employeePosition(usersById[shift.user])}</div>
+                      {shiftCell(shift)}
+                    </article>
+                  ))}
+                </div>
+              ) :
               <div className="schedule-grid">
                 <div className="schedule-grid-empty" />
                 {days.map((d, index) =>
                   <div className="schedule-day-header" key={index}>
                     <strong>{pad(d.getDate())}</strong>
-                    <span>{['Пн','Вт','Ср','Чт','Пт','Сб','Вс'][index]}</span>
+                    <span>{weekdays[index]}</span>
                   </div>
                 )}
                 {employeeIds.length === 0 && !error && !loadError &&

@@ -21,7 +21,7 @@ class SeedDemoTests(TestCase):
         day = timezone.localdate()
         output = self.seed()
         password = output.split("Generated demo password for these accounts: ")[1].strip()
-        self.assertEqual(Branch.objects.count(), 2)
+        self.assertCountEqual(Branch.objects.values_list("name", flat=True), ["Центр", "Парк"])
         self.assertEqual(User.objects.count(), 6)
         self.assertFalse(User.objects.filter(is_staff=True).exists())
         self.assertEqual(Shift.objects.count(), 21)
@@ -65,7 +65,7 @@ class SeedDemoTests(TestCase):
         self.assertTrue(shift.check_user)
         self.assertTrue(shift.user.check_password("fixture-password"))
         self.assertEqual(User.objects.count(), 7)
-        self.assertEqual(Branch.objects.count(), 2)
+        self.assertCountEqual(Branch.objects.values_list("name", flat=True), ["Центр", "Парк"])
         self.assertEqual(Shift.objects.count(), 21)
         self.assertFalse(other.shifts.exists())
 
