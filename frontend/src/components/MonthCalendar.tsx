@@ -2,11 +2,13 @@ import "./MonthCalendar.css";
 
 type MonthCalendarProps = {
     selectedDate: Date;
+    shiftDates: Set<string>;
+    wishDates: Set<string>;
     onDateSelect: (date: Date) => void;
 };
 
 export default function MonthCalendar({
-                                          selectedDate, 
+                                          selectedDate, shiftDates, wishDates,
                                           onDateSelect
                                       }: MonthCalendarProps) {
     const currentDate = selectedDate;
@@ -100,12 +102,20 @@ export default function MonthCalendar({
                     const date = new Date(year, month, day);
                     const dayOfWeek = (date.getDay() + 6) % 7;
 
+                    const key = date.toLocaleDateString("sv-SE");
+                    const shift = shiftDates.has(key);
+                    const wish = wishDates.has(key);
+                    const label = [date.toLocaleDateString("ru-RU"), shift && "Смена", wish && "Пожелание"]
+                        .filter(Boolean).join(", ");
                     const weekStart = selected && dayOfWeek === 0;
                     const weekEnd = selected && dayOfWeek === 6;
 
                     return (
                         <button
                             key={day}
+                            title={label}
+                            aria-label={label}
+                            aria-pressed={day === selectedDate.getDate()}
                             className={
                                 "calendar-day" +
                                 (selected ? " selected-week" : "") +
@@ -115,10 +125,18 @@ export default function MonthCalendar({
                             onClick={() => selectDay(day)}
                         >
                             {day}
+                            <span className="day-marks">
+                                {shift && <i className="shift-mark" />}
+                                {wish && <i className="wish-mark" />}
+                            </span>
                         </button>
                     );
                 })}
 
+            </div>
+            <div className="calendar-key">
+                <span><i className="shift-mark" /> Смена</span>
+                <span><i className="wish-mark" /> Пожелание</span>
             </div>
         </div>
     );

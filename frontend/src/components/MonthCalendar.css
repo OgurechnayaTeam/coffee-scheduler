@@ -191,3 +191,37 @@
     container-type: size;
 }
 
+
+.month-calendar-grid .calendar-day {
+    height: 36px;
+    padding: 0 0 6px;
+}
+.calendar-day[aria-pressed="true"] {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+}
+.day-marks, .calendar-key, .calendar-key span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+}
+.day-marks {
+    position: absolute;
+    inset: auto 0 5px;
+}
+.calendar-key {
+    margin-top: 10px;
+    gap: 14px;
+    font-size: 12px;
+}
+.shift-mark, .wish-mark {
+    width: 6px;
+    height: 6px;
+    background: #173c64;
+    border-radius: 50%;
+}
+.wish-mark {
+    background: #ffca62;
+    border-radius: 1px;
+}

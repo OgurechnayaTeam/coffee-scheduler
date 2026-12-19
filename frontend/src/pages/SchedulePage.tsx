@@ -163,6 +163,11 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
   const weekFrom = toDateStr(weekStart)
   const weekTo = toDateStr(addDays(weekStart, 6))
 
+  const year = selectedDate.getFullYear()
+  const month = selectedDate.getMonth()
+  const rangeFrom = toDateStr(startOfWeek(new Date(year, month, 1)))
+  const rangeTo = toDateStr(addDays(startOfWeek(new Date(year, month + 1, 0)), 6))
+
   const usersById = useMemo(() => {
     const m: Record<number, User> = {}
     users.forEach(u => {
@@ -209,7 +214,7 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
     setError('')
     try {
       const [sh, us] = await Promise.all([
-        api.listShifts(weekFrom, weekTo, selectedBranchId ?? undefined),
+        api.listShifts(rangeFrom, rangeTo, selectedBranchId ?? undefined),
         api.listUsers(),
       ])
       if (request !== latestLoad.current) return
@@ -236,21 +241,26 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
   useEffect(() => {
     loadData()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [weekFrom, weekTo, selectedBranchId])
+  }, [rangeFrom, rangeTo, selectedBranchId])
 
   const days = useMemo(
     () => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)),
     [weekStart],
   )
 
-  const visibleShifts = useMemo(() => shifts.filter(s => {
-    if (tab === 'personal' && s.user !== auth.userId) return false
-    const employee = usersById[s.user]
+  const matchesEmployee = (id: number) => {
+    if (tab === 'personal' && id !== auth.userId) return false
+    const employee = usersById[id]
     const position = employee && employeePosition(employee)
     if (tab === 'barista' && !['Бариста', 'Старший бариста'].includes(position)) return false
     if (tab === 'cook' && position !== 'Повар') return false
-    return userName(s.user).toLowerCase().includes(search.trim().toLowerCase())
-  }), [shifts, tab, usersById, auth.userId, search])
+    return userName(id).toLowerCase().includes(search.trim().toLowerCase())
+  }
+
+  const filteredShifts = shifts.filter(s => matchesEmployee(s.user))
+  const visibleShifts = filteredShifts.filter(s => s.date_shift >= weekFrom && s.date_shift <= weekTo)
+  const wishes = allWishes.filter(w => w.leave_date && matchesEmployee(w.user))
+  const weekWishes = wishes.filter(w => w.leave_date && w.leave_date >= weekFrom && w.leave_date <= weekTo)
 
   const colleagueNames = useMemo(() => {
     const res: Record<number, string[]> = {}
@@ -306,11 +316,11 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
     }
   }, [showShiftModal, formUser, formDate, selectedBranchId])
 
-  const openNewShift = (date?: string) => {
+  const openNewShift = (date?: string, employeeId?: number) => {
     const candidates = users.filter(u => u.role !== MANAGER_ROLE)
-    const firstEmployee = candidates[0] || users[0]
+    const firstEmployee = employeeId ? usersById[employeeId] : candidates[0] || users[0]
     setEditingShift(null)
-    setFormUser(firstEmployee?.id || 0)
+    setFormUser(employeeId || firstEmployee?.id || 0)
     setFormBranch(selectedBranchId || firstEmployee?.branch || 0)
     setFormDate(date || toDateStr(selectedDate))
     setFormStart('09:00')
@@ -419,7 +429,8 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
     }
     setSavingWish(true)
     try {
-      await api.createWish({ leave_date: wishDate, comment: wishComment })
+      const created = await api.createWish({ leave_date: wishDate, comment: wishComment })
+      setAllWishes(prev => [created, ...prev.filter(w => w.id !== created.id)])
       setShowWishModal(false)
       setWishComment('')
     } catch (err: any) {
@@ -429,21 +440,19 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
     }
   }
 
-  const openWishesManage = async () => {
-    setShowWishesManageModal(true)
+  useEffect(() => {
+    let active = true
+    if (!showWishesManageModal) setAllWishes([])
     setWishesManageError('')
     setLoadingWishes(true)
-    try {
-      const list = await api.listWishes({
-        branchId: selectedBranchId ?? undefined,
+    api.listWishes({ branchId: selectedBranchId ?? undefined })
+      .then(list => { if (active) setAllWishes(list) })
+      .catch(err => {
+        if (active) setWishesManageError(errorText(err) || 'Не удалось загрузить пожелания')
       })
-      setAllWishes(list)
-    } catch (err: any) {
-      setWishesManageError(errorText(err) || 'Не удалось загрузить пожелания')
-    } finally {
-      setLoadingWishes(false)
-    }
-  }
+      .finally(() => { if (active) setLoadingWishes(false) })
+    return () => { active = false }
+  }, [selectedBranchId, rangeFrom, showWishesManageModal])
 
   const toggleWishCheck = async (wish: ShiftWish) => {
     try {
@@ -481,7 +490,7 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
     }
   }
 
-  const employeeIds = [...new Set(visibleShifts.map(s => s.user))]
+  const employeeIds = [...new Set([...visibleShifts.map(s => s.user), ...weekWishes.map(w => w.user)])]
   const weekTitle = [days[0], days[6]].map(d =>
     d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })
   ).join(' — ')
@@ -525,8 +534,8 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
         <h1>Расписание</h1>
         <div className="schedule-tools">
           {isManager && <button onClick={() => openNewShift()}>Добавить смену</button>}
-          {isManager && <button onClick={openWishesManage}>Пожелания</button>}
-          <button onClick={() => { setWishDate(toDateStr(selectedDate)); setShowWishModal(true) }}>Пожелание</button>
+          {isManager && <button onClick={() => setShowWishesManageModal(true)}>Все пожелания</button>}
+          <button onClick={() => { setWishError(''); setWishDate(toDateStr(selectedDate)); setShowWishModal(true) }}>Добавить пожелание</button>
         </div>
         <div className="header-actions">
           <button aria-label="Уведомления" onClick={openNotices}>
@@ -540,7 +549,10 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
       <main className="schedule-main">
         <section className="schedule-left">
           <div className="placeholder-card">
-            <MonthCalendar selectedDate={selectedDate} onDateSelect={setSelectedDate} />
+            <MonthCalendar selectedDate={selectedDate} onDateSelect={setSelectedDate}
+              shiftDates={new Set(filteredShifts.map(s => s.date_shift))}
+              wishDates={new Set(wishes.map(w => w.leave_date!))}
+            />
           </div>
           <div className="placeholder-card schedule-filters">
             <h3>Расписание</h3>
@@ -581,6 +593,7 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
               <button onClick={() => setSelectedDate(addDays(selectedDate, 7))}>След. →</button>
             </div>
             {error && <div className="error" role="alert">{error}</div>}
+            {wishesManageError && <div className="error" role="alert">{wishesManageError}</div>}
             {loading ? <div className="schedule-empty">Загрузка…</div> :
               <div className="schedule-grid">
                 <div className="schedule-grid-empty" />
@@ -601,9 +614,22 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
                     {days.map(d => {
                       const date = toDateStr(d)
                       const shifts = visibleShifts.filter(s => s.user === id && s.date_shift === date)
-                      return shifts.length
-                        ? <div className="shift-stack" key={date}>{shifts.map(shiftCell)}</div>
-                        : <div className="shift-cell shift-off" key={date}>Выходной</div>
+                      const notes = weekWishes.filter(w => w.user === id && w.leave_date === date)
+                      return (
+                        <div className="shift-stack" key={date}>
+                          {shifts.map(shiftCell)}
+                          {notes.map(w => (
+                            <div key={w.id} className="day-wish">
+                              <strong>{w.check_manager ? '✓ Согласовано' : 'Пожелание'}</strong>
+                              {w.comment && <div>{w.comment}</div>}
+                            </div>
+                          ))}
+                          {!shifts.length && (isManager ? (
+                            <button className="shift-cell shift-off" onClick={() => openNewShift(date, id)}
+                              aria-label={`Добавить смену — ${userName(id)}, ${date}`}>+ Смена</button>
+                          ) : !notes.length && <div className="shift-cell shift-off">Выходной</div>)}
+                        </div>
+                      )
                     })}
                   </div>
                 ))}
