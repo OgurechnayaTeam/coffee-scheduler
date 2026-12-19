@@ -1,10 +1,12 @@
 # Coffee Scheduler
 
-[Deploy the demo on GitHub Pages, Render and Neon](DEPLOYMENT.md)
+**Project 4 · FamilyCoffee** · [Live demo](https://ogurechnayateam.github.io/coffee-scheduler/) · [Requirements (RU)](REQUIREMENTS.ru.md) · [Project list](https://docs.yandex.ru/edit/d/wEr1md9u60SUL4QS-MJRhSPegnqahzm72s0qoIz-cKg6a0x5OTVxdjhMQQ?from_public=1) · [Русский](README.ru.md)
 
-[Русская версия](README.ru.md) · [Feature roadmap (RU)](ROADMAP.md) · [Latest release](https://github.com/OgurechnayaTeam/coffee-scheduler/releases/latest)
+Managers plan café shifts around staff availability. Employees can see who’s working with them, confirm shifts and track their hours.
 
-Coffee Scheduler is a student project for planning shifts in a small café chain. The goal is for a manager to schedule shifts around employee preferences and for baristas to check their hours and see who works alongside them.
+<a href="docs/demo-schedule.png"><img src="docs/demo-schedule.png" width="560" alt="Manager schedule for December 14–20 showing 11 shifts across two cafés and 62 hours 30 minutes planned."></a>
+
+[User guide (RU)](USAGE.ru.md) · [Roadmap (RU)](ROADMAP.md) · [Deployment](DEPLOYMENT.md) · [Releases](https://github.com/OgurechnayaTeam/coffee-scheduler/releases/latest)
 
 ## Current status
 

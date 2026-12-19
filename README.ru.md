@@ -1,8 +1,12 @@
 # Coffee Scheduler
 
-[English](README.md) · [План по функциям](ROADMAP.md) · [Инструкция по запуску и использованию](USAGE.ru.md) · [Последний релиз](https://github.com/OgurechnayaTeam/coffee-scheduler/releases/latest)
+**Проект № 4 · FamilyCoffee** · [Демо](https://ogurechnayateam.github.io/coffee-scheduler/) · [Требования](REQUIREMENTS.ru.md) · [Список проектов](https://docs.yandex.ru/edit/d/wEr1md9u60SUL4QS-MJRhSPegnqahzm72s0qoIz-cKg6a0x5OTVxdjhMQQ?from_public=1) · [English](README.md)
 
-Coffee Scheduler — учебный проект для планирования смен в небольшой сети кофеен. Цель — дать управляющему возможность составлять график с учётом пожеланий сотрудников, а бариста — видеть свои часы и коллег по смене.
+Управляющий планирует смены в кофейнях с учётом пожеланий команды. Сотрудники видят коллег по смене, подтверждают выход и сверяют часы.
+
+<a href="docs/demo-schedule.png"><img src="docs/demo-schedule.png" width="560" alt="Расписание управляющего на 14–20 декабря. В двух кофейнях запланировано 11 смен на 62 ч 30 мин."></a>
+
+[Инструкция](USAGE.ru.md) · [План работ](ROADMAP.md) · [Развёртывание](DEPLOYMENT.md) · [Релизы](https://github.com/OgurechnayaTeam/coffee-scheduler/releases/latest)
 
 ## Что работает сейчас
 
