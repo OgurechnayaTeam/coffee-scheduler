@@ -1,9 +1,11 @@
 from django.http import JsonResponse
 from django.contrib import admin
 from django.urls import path, include
+from django.views.generic import RedirectView
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
 urlpatterns = [
+    path("", RedirectView.as_view(pattern_name="swagger-ui", permanent=False)),
     path("health/", lambda request: JsonResponse({"status": "ok"})),
     # Админка Django
     path('admin/', admin.site.urls),
