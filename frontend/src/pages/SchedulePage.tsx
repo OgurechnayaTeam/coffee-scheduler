@@ -536,7 +536,20 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
       wishDates={new Set(wishes.map(w => w.leave_date!))}
     />
   )
-  const dayShifts = visibleShifts.filter(s => s.date_shift === selectedDay)
+  const dayCards = new Map<number, { wishes: ShiftWish[], shifts: Shift[] }>()
+  function cardFor(id: number) {
+    const card = dayCards.get(id) ?? { wishes: [], shifts: [] }
+    dayCards.set(id, card)
+    return card
+  }
+  if (mobile) {
+    for (const wish of weekWishes) {
+      if (wish.leave_date === selectedDay) cardFor(wish.user).wishes.push(wish)
+    }
+    for (const shift of visibleShifts) {
+      if (shift.date_shift === selectedDay) cardFor(shift.user).shifts.push(shift)
+    }
+  }
   const employeeIds = [...new Set([...visibleShifts.map(s => s.user), ...weekWishes.map(w => w.user)])]
   const weekTitle = [days[0], days[6]].map(d =>
     d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })
@@ -606,16 +619,7 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
       </header>
       <main className="schedule-main">
         <section className="schedule-left">
-          {mobile ? (
-            <details className="placeholder-card mobile-calendar">
-              <summary>Календарь на месяц</summary>
-              {calendar}
-            </details>
-          ) : (
-            <div className="placeholder-card">
-              {calendar}
-            </div>
-          )}
+          {!mobile && <div className="placeholder-card">{calendar}</div>}
           <div className="placeholder-card schedule-filters">
             <h3>Расписание</h3>
             {filters.map(([value, label]) =>
@@ -633,6 +637,12 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
               </select>
             )}
           </div>
+          {mobile && (
+            <details className="placeholder-card mobile-calendar">
+              <summary>Календарь на месяц</summary>
+              {calendar}
+            </details>
+          )}
           <div className="placeholder-card statistics-card">
             <div className="statistics-line">Смен на неделе : <strong>{loading || loadError ? '—' : totals.count}</strong></div>
             <div className="statistics-line">Плановые часы:
@@ -670,18 +680,13 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
             {loading ? <div className="schedule-empty">Загрузка…</div> :
               mobile ? (
                 <div className="day-schedule" aria-live="polite">
-                  {!dayShifts.length && !loadError && <p>На этот день смен нет</p>}
-                  {weekWishes.filter(w => w.leave_date === selectedDay).map(w => (
-                    <article key={w.id}>
-                      <strong>{userName(w.user)}</strong>
-                      {wishCard(w)}
-                    </article>
-                  ))}
-                  {dayShifts.map(shift => (
-                    <article key={shift.id}>
-                      <strong>{userName(shift.user)}</strong>
-                      <div>{usersById[shift.user] && employeePosition(usersById[shift.user])}</div>
-                      {shiftCell(shift)}
+                  {!dayCards.size && !loadError && <p>На этот день смен нет</p>}
+                  {Array.from(dayCards, ([id, card]) => (
+                    <article key={id}>
+                      <strong>{userName(id)}</strong>
+                      <div>{usersById[id] && employeePosition(usersById[id])}</div>
+                      {card.wishes.map(wishCard)}
+                      {card.shifts.map(shiftCell)}
                     </article>
                   ))}
                 </div>

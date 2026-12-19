@@ -161,7 +161,9 @@
     .schedule-grid { display: none; }
     .schedule-left { display: contents; }
     .schedule-right { gap: 12px; }
-    .mobile-calendar, .statistics-card { order: 1; min-height: 0; }
+    .mobile-calendar { min-height: 0; }
+    .statistics-card { order: 1; min-height: 0; }
+    .day-schedule .day-wish { margin-top: 8px; padding: 8px; font-size: 14px; }
     .mobile-calendar summary { font-weight: 600; }
     .mobile-calendar[open] summary { margin-bottom: 14px; }
     .schedule-filters {
