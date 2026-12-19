@@ -48,6 +48,10 @@ export function employeePosition(user: User) {
   return user.position || ROLE_LABELS[user.role] || 'Сотрудник'
 }
 
+export function availableForShifts(user: User) {
+  return user.is_active && !user.on_vacation
+}
+
 export interface Shift {
   id: number
   user: number
@@ -59,7 +63,8 @@ export interface Shift {
   is_published: boolean
   published_at?: string | null
   updated_at?: string
-  version?: number
+  version: number
+  has_attendance?: boolean
   modified_after_publish?: boolean
   created_at: string
   create_user?: number | null
@@ -254,8 +259,11 @@ export const api = {
   deleteShift: (id: number) =>
     request<void>(`/shifts/${id}/`, { method: 'DELETE' }),
 
-  acceptShift: (id: number) =>
-    request<{ message: string }>(`/shifts/${id}/accept/`, { method: 'POST' }),
+  acceptShift: (id: number, version: number) =>
+    request<{ message: string }>(`/shifts/${id}/accept/`, {
+      method: 'POST',
+      body: JSON.stringify({ version }),
+    }),
 
   markAbsent: (shiftId: number) =>
     request<ShiftVisit>(`/shifts/${shiftId}/mark_absent/`, { method: 'POST' }),

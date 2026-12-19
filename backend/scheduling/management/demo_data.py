@@ -8,7 +8,7 @@ from scheduling.models import (
     Attestation, Branch, MedicalCheckup, Notice, Shift, ShiftHistory,
     ShiftSwapRequest, ShiftVisit, ShiftWish, User,
 )
-from scheduling.views import shift_snapshot
+from scheduling.shift_changes import shift_snapshot
 
 
 # Login suffix, surname, first name, role, home café.
@@ -24,8 +24,8 @@ STAFF = (
 
 def seed_accounts(prefix, password, today):
     branches = [
-        Branch.objects.create(name=f"Центр ({prefix})", address="Кофейная ул., 1"),
-        Branch.objects.create(name=f"Парк ({prefix})", address="Парковая ул., 2"),
+        Branch.objects.create(name="Центр", address="Кофейная ул., 1"),
+        Branch.objects.create(name="Парк", address="Парковая ул., 2"),
     ]
     staff = {}
     for key, surname, name, role, home in STAFF:

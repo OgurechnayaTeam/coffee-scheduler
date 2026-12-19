@@ -3,7 +3,7 @@
     display: flex;
     min-height: 100vh;
     background: #b1a18d;
-    color: white;
+    color: var(--coffee-ink);
     font-family: Arial, sans-serif;
 }
 
@@ -25,7 +25,7 @@
 .sidebar-button {
     background: none;
     border: none;
-    color: white;
+    color: var(--coffee-ink);
     font-size: 30px;
     cursor: pointer;
 }
@@ -36,7 +36,7 @@
     align-items: center;
     justify-content: center;
 
-    background: #91a4ce;
+    background: var(--coffee-action);
     border: none;
     border-radius: 50%;
 
@@ -77,9 +77,9 @@
 
 .header-actions button {
     background: none;
-    border: 1px solid white;
+    border: 1px solid var(--coffee-action);
     border-radius: 50%;
-    color: white;
+    color: var(--coffee-ink);
     width: 44px;
     height: 44px;
     cursor: pointer;
@@ -131,21 +131,21 @@
     width: 45%;
     padding: 10px 20px;
     border-radius: 30px;
-    border: 1px solid white;
+    border: 1px solid var(--coffee-action);
     background: rgba(255,255,255,0.1);
-    color: white;
+    color: var(--coffee-ink);
     font-size: 20px;
 }
 
 .schedule-toolbar input::placeholder {
-    color: white;
+    color: var(--coffee-ink);
 }
 
 .schedule-table {
     flex: 1;
     min-height: 650px;
     background: #f0f0f2;
-    color: #91a4ce;
+    color: var(--coffee-ink);
     border-radius: 44px;
     padding: 30px;
     box-shadow: 0 15px 25px rgba(0,0,0,0.15);
@@ -178,7 +178,7 @@
     flex-direction: column;
     align-items: center;
     gap: 4px;
-    color: #91a4ce;
+    color: var(--coffee-ink);
     font-size: 20px;
 }
 
@@ -195,7 +195,7 @@
     flex-direction: column;
     justify-content: center;
     gap: 4px;
-    color: #91a4ce;
+    color: var(--coffee-ink);
     font-size: 16px;
 }
 
@@ -212,7 +212,7 @@
     text-align: center;
     padding: 6px;
     font-size: 14px;
-    color: #6e86b2;
+    color: var(--coffee-ink);
     white-space: nowrap;
 }
 
@@ -229,7 +229,7 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
-    color: #91a4ce;
+    color: var(--coffee-ink);
 }
 
 .schedule-filters h3 {
@@ -250,14 +250,14 @@
     width: 20px;
     height: 20px;
     margin: 0;
-    accent-color: #91a4ce;
+    accent-color: var(--coffee-action);
     cursor: pointer;
 }
 
 .schedule-empty {
     grid-column: 1 / -1;
     text-align: center;
-    color: #91a4ce;
+    color: var(--coffee-ink);
     padding: 30px;
     font-size: 18px;
 }
@@ -271,7 +271,7 @@
     display: flex;
     flex-direction: column;
     gap: 14px;
-    color: #91a4ce;
+    color: var(--coffee-ink);
 }
 
 .statistics-line {
@@ -283,12 +283,13 @@
 }
 
 .statistics-line strong {
+    white-space: nowrap;
     font-weight: 700;
-    color: #91a4ce;
+    color: var(--coffee-ink);
 }
 
 .statistics-line .statistics-requests {
-    color: #c94c4c;
+    color: #932828;
 }
 
 
@@ -315,7 +316,7 @@
 }
 
 .schedule-grid {
-    grid-template-columns: 135px repeat(7, minmax(75px, 1fr));
+    grid-template-columns: 135px repeat(7, minmax(98px, 1fr));
     gap: 8px 5px;
 }
 
@@ -422,10 +423,10 @@
     flex-shrink: 0;
 }
 
-/* Голубой круг активной вкладки */
+/* Круг активной вкладки */
 
 .schedule-sidebar .sidebar-button.active {
-    background: #91a4ce;
+    background: var(--coffee-action);
     border-radius: 50%;
 }
 
@@ -456,4 +457,7 @@
 }
 .shift-stack button.shift-off:hover {
     background: #b6dcb9;
+}
+.sidebar-button:not(.active) img, .sidebar-logo-icon, .profile-icon {
+    filter: brightness(0.2);
 }

@@ -3,7 +3,7 @@ from copy import copy
 
 from django.contrib.auth import authenticate
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, ProtectedError, Q
 from django.http import HttpResponse
 from django.utils import timezone
 from django.utils.dateparse import parse_date
@@ -33,6 +33,7 @@ from .models import (
     User,
 )
 from .permissions import IsAuthenticatedOnly, IsManager, IsManagerOrReadOnly
+from .shift_changes import cancel_pending_swaps, notify, record_shift_change, shift_snapshot
 from .serializers import (
     AttestationSerializer,
     AuditLogSerializer,
@@ -44,6 +45,7 @@ from .serializers import (
     MedicalCheckupSerializer,
     NoticeSerializer,
     RegistrationResponseSerializer,
+    ShiftAcceptanceSerializer,
     ShiftHistorySerializer,
     ShiftSerializer,
     ShiftSwapRequestSerializer,
@@ -52,31 +54,6 @@ from .serializers import (
     UserRegistrationSerializer,
     UserSerializer,
 )
-
-
-def notify(user, heading, text, shift=None, create_user=None):
-    if not user:
-        return
-    Notice.objects.create(
-        heading=heading,
-        text=text,
-        shift=shift,
-        user=user,
-        create_user=create_user,
-    )
-
-
-def shift_snapshot(shift):
-    return {
-        "id": shift.pk,
-        "user": shift.user_id,
-        "branch": shift.branch_id,
-        "date_shift": str(shift.date_shift),
-        "dbegin": shift.dbegin.isoformat() if shift.dbegin else None,
-        "dend": shift.dend.isoformat() if shift.dend else None,
-        "is_published": shift.is_published,
-        "version": shift.version,
-    }
 
 
 def has_overlap(user_id, dbegin, dend, exclude_ids):
@@ -111,6 +88,12 @@ class UserViewSet(viewsets.ModelViewSet):
         if self.action in ("list", "retrieve", "me"):
             return [IsAuthenticatedOnly()]
         return [IsManager()]
+
+    def perform_destroy(self, instance):
+        try:
+            instance.delete()
+        except ProtectedError as exc:
+            raise ValidationError("У сотрудника есть отметки смен. Отключите учётную запись вместо удаления.") from exc
 
     def get_serializer_class(self):
         if self.action in ("list", "retrieve") and getattr(self.request.user, "role", None) != User.Role.MANAGER:
@@ -185,14 +168,15 @@ def visible_shifts(user):
     return qs if getattr(user, "role", None) == User.Role.MANAGER else qs.filter(is_published=True)
 
 
-def cancel_pending_swaps(shift_ids):
-    ShiftSwapRequest.objects.filter(
-        shift_id__in=shift_ids,
-        status__in=[
-            ShiftSwapRequest.Status.PENDING, ShiftSwapRequest.Status.PENDING_COLLEAGUE,
-            ShiftSwapRequest.Status.PENDING_MANAGER,
-        ],
-    ).update(status=ShiftSwapRequest.Status.REJECTED)
+def require_available_users(user_ids):
+    # Lock in a stable order, since availability can change after a draft or offer was created.
+    ids = set(user_ids)
+    users = list(User.objects.select_for_update().filter(pk__in=ids).order_by("pk"))
+    if len(users) != len(ids):
+        raise ValidationError("Список сотрудников изменился. Выберите сотрудника заново.")
+    for user in users:
+        if not user.available_for_shifts:
+            raise ValidationError(f"Сотрудник {user} неактивен или в отпуске. Выберите другого сотрудника.")
 
 
 class ShiftViewSet(viewsets.ModelViewSet):
@@ -205,7 +189,13 @@ class ShiftViewSet(viewsets.ModelViewSet):
         return [IsManager()]
 
     def get_queryset(self):
-        qs = visible_shifts(self.request.user).select_related("user", "create_user", "branch")
+        qs = visible_shifts(self.request.user)
+        if self.action in ("update", "partial_update", "destroy"):
+            qs = qs.select_for_update()
+        else:
+            qs = qs.select_related("user", "create_user", "branch")
+            if getattr(self.request.user, "role", None) == User.Role.MANAGER:
+                qs = qs.annotate(has_attendance=Exists(ShiftVisit.objects.filter(shift_id=OuterRef("pk"))))
         branch_id = self.request.query_params.get("branch")
         if branch_id:
             qs = qs.filter(branch_id=branch_id)
@@ -224,81 +214,29 @@ class ShiftViewSet(viewsets.ModelViewSet):
 
     @transaction.atomic
     def perform_create(self, serializer):
-        try:
-            published = serializer.validated_data.get("is_published", False)
-            shift = serializer.save(
-                create_user=self.request.user,
-                published_at=timezone.now() if published else None,
-            )
-            if not shift.branch_id and shift.user.branch_id:
-                shift.branch_id = shift.user.branch_id
-                shift.save(update_fields=["branch"])
-            ShiftHistory.objects.create(
-                shift=shift,
-                action=ShiftHistory.ActionType.CREATED,
-                changed_by=self.request.user,
-                new_data=shift_snapshot(shift),
-            )
-            if shift.is_published:
-                notify(
-                    shift.user,
-                    "Новая смена",
-                    f"Вам назначена смена {shift.date_shift} "
-                    f"{timezone.localtime(shift.dbegin):%H:%M}–{timezone.localtime(shift.dend):%H:%M}",
-                    shift=shift,
-                    create_user=self.request.user,
-                )
-        except Exception as e:
-            raise ValidationError({"error": "Ошибка при создании смены", "details": str(e)})
+        require_available_users([serializer.validated_data["user"].pk])
+        shift = serializer.save(create_user=self.request.user)
+        record_shift_change(shift, self.request.user)
 
     @transaction.atomic
+    def update(self, request, *args, **kwargs):
+        # Lock before validation, including for PATCH, as check-in locks this same row.
+        return super().update(request, *args, **kwargs)
+
     def perform_update(self, serializer):
-        old = Shift.objects.select_for_update().get(pk=serializer.instance.pk)
-        serializer.instance = copy(old)
-        old_data = shift_snapshot(old)
-        try:
-            shift = serializer.save()
-            changed = any([
-                old.user_id != shift.user_id,
-                old.branch_id != shift.branch_id,
-                old.date_shift != shift.date_shift,
-                old.dbegin != shift.dbegin,
-                old.dend != shift.dend,
-            ])
-            if changed or not shift.is_published:
-                cancel_pending_swaps([shift.pk])
-                shift.check_user = False
-            shift.version = old.version + 1
-            if shift.is_published and not old.is_published:
-                shift.published_at = timezone.now()
-                shift.modified_after_publish = False
-            elif old.is_published and changed:
-                shift.modified_after_publish = True
-            shift.save(update_fields=["version", "published_at", "modified_after_publish", "check_user"])
-
-            ShiftHistory.objects.create(
-                shift=shift,
-                action=ShiftHistory.ActionType.UPDATED,
-                changed_by=self.request.user,
-                old_data=old_data,
-                new_data=shift_snapshot(shift),
-            )
-
-            if shift.is_published and (changed or not old.is_published):
-                notify(
-                    shift.user,
-                    "Изменение смены" if old.is_published else "Новая смена",
-                    f"Смена {shift.date_shift} теперь "
-                    f"{timezone.localtime(shift.dbegin):%H:%M}–{timezone.localtime(shift.dend):%H:%M}",
-                    shift=shift,
-                    create_user=self.request.user,
-                )
-        except Exception as e:
-            raise ValidationError({"error": "Ошибка при обновлении смены", "details": str(e)})
+        previous = copy(serializer.instance)
+        if previous.visits.exists():
+            raise ValidationError("По смене уже есть отметка. Изменить смену нельзя.")
+        assignee = serializer.validated_data.get("user") or previous.user
+        require_available_users([assignee.pk])
+        shift = serializer.save()
+        record_shift_change(shift, self.request.user, previous)
 
     @transaction.atomic
     def destroy(self, request, *args, **kwargs):
         shift = self.get_object()
+        if shift.visits.exists():
+            raise ValidationError("По смене уже есть отметка. Удалить смену нельзя.")
         old_data = shift_snapshot(shift)
         ShiftHistory.objects.create(
             shift=shift,
@@ -317,12 +255,20 @@ class ShiftViewSet(viewsets.ModelViewSet):
         shift.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
+    @extend_schema(request=ShiftAcceptanceSerializer)
     @action(detail=True, methods=["post"])
     @transaction.atomic
     def accept(self, request, pk=None):
         shift = get_object_or_404(Shift.objects.select_for_update(), pk=pk, is_published=True)
         if shift.user_id != request.user.pk:
             return Response({"error": "Можно принять только свою смену"}, status=403)
+        confirmation = ShiftAcceptanceSerializer(data=request.data)
+        confirmation.is_valid(raise_exception=True)
+        if confirmation.validated_data["version"] != shift.version:
+            return Response(
+                {"error": "Смена изменилась. Проверьте новое расписание и подтвердите смену ещё раз."},
+                status=status.HTTP_409_CONFLICT,
+            )
         if shift.check_user:
             return Response({"message": "Эта смена уже была принята ранее."})
         shift.check_user = True
@@ -334,29 +280,23 @@ class ShiftViewSet(viewsets.ModelViewSet):
         return Response({"message": "Смена успешно принята", "shift_id": shift.pk, "check_user": True})
 
     @action(detail=False, methods=["post"], permission_classes=[IsManager])
+    @transaction.atomic
     def publish_all(self, request):
-        drafts = Shift.objects.filter(is_published=False)
-        count = 0
-        now = timezone.now()
-        for shift in drafts.select_related("user"):
+        drafts = list(Shift.objects.select_for_update().filter(is_published=False).order_by("pk"))
+        require_available_users(shift.user_id for shift in drafts)
+        for shift in drafts:
+            previous = copy(shift)
             shift.is_published = True
-            shift.published_at = now
-            shift.modified_after_publish = False
-            shift.save(update_fields=["is_published", "published_at", "modified_after_publish"])
-            notify(
-                shift.user,
-                "Новая смена",
-                f"Опубликована смена {shift.date_shift}",
-                shift=shift,
-                create_user=request.user,
-            )
-            count += 1
-        return Response({"message": f"Опубликовано {count} смен"})
+            shift.save(update_fields=["is_published", "updated_at"])
+            record_shift_change(shift, request.user, previous)
+        return Response({"message": f"Опубликовано {len(drafts)} смен"})
 
     @action(detail=True, methods=["post"], permission_classes=[IsManager])
     @transaction.atomic
     def mark_absent(self, request, pk=None):
         shift = get_object_or_404(Shift.objects.select_for_update(), pk=pk, is_published=True)
+        if not shift.has_started:
+            raise ValidationError("Нельзя отметить неявку до начала смены.")
         if ShiftVisit.objects.filter(shift=shift, user=shift.user).exclude(
             status=ShiftVisit.Status.ABSENT
         ).exists():
@@ -638,6 +578,7 @@ class ShiftSwapRequestViewSet(viewsets.ModelViewSet):
             changes.append((shift_b, swap.requested_by_id))
         if ShiftVisit.objects.filter(shift_id__in=exclude_ids).exists():
             return Response({"error": "По смене уже есть отметка"}, status=400)
+        require_available_users(user_id for _, user_id in changes)
         for shift, user_id in changes:
             before = shift_snapshot(shift)
             shift.user_id = user_id

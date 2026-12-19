@@ -141,7 +141,7 @@ export default function StatsPage({ auth }: Props) {
       ) : !stats ? null : (
         <>
           <div className="table-wrapper">
-            <table className="feature-table">
+            <table className="feature-table stats-table">
               <thead>
                 <tr>
                   <th>Сотрудник</th>
@@ -156,13 +156,13 @@ export default function StatsPage({ auth }: Props) {
               <tbody>
                 {stats.rows.map(r => (
                   <tr key={r.user_id}>
-                    <td>{r.user}</td>
-                    <td>{r.branch || '—'}</td>
-                    <td>{fmtMinutes(r.planned_minutes)}</td>
-                    <td>{fmtMinutes(r.actual_minutes)}</td>
-                    <td>{r.late_minutes}</td>
-                    <td>{fmtMinutes(r.overtime_minutes)}</td>
-                    <td>{r.absences}</td>
+                    <td data-label="Сотрудник">{r.user}</td>
+                    <td data-label="Кофейня">{r.branch || '—'}</td>
+                    <td data-label="План">{fmtMinutes(r.planned_minutes)}</td>
+                    <td data-label="Факт">{fmtMinutes(r.actual_minutes)}</td>
+                    <td data-label="Опоздания, мин">{r.late_minutes}</td>
+                    <td data-label="Переработка">{fmtMinutes(r.overtime_minutes)}</td>
+                    <td data-label="Неявки">{r.absences}</td>
                   </tr>
                 ))}
               </tbody>

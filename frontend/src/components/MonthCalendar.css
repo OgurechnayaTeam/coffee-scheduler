@@ -1,6 +1,6 @@
 
 .month-calendar {
-    color: white;
+    color: var(--coffee-ink);
 }
 
 .month-calendar-header {
@@ -23,7 +23,7 @@
     margin-left: 12px;
     border: none;
     border-radius: 50%;
-    background: #91a4ce;
+    background: var(--coffee-action);
     color: white;
     font-size: 24px;
     cursor: pointer;
@@ -48,22 +48,23 @@
     border: none;
     border-radius: 20px;
     background: transparent;
-    color: white;
+    color: var(--coffee-ink);
     font-size: 15px;
     cursor: pointer;
 }
 
 .calendar-day:hover {
-    background: #91a4ce;
+    color: white;
+    background: var(--coffee-action);
 }
 
 .calendar-day.selected-week {
-    background: #91a4ce;
+    background: var(--coffee-action);
     border-radius: 0;
 }
 
 .calendar-day.selected-week:hover {
-    background: #8195c3;
+    background: var(--coffee-hover);
 }
 
 
@@ -85,7 +86,7 @@
     border: none;
     border-radius: 50%;
 
-    background: #91a4ce;
+    background: var(--coffee-action);
     color: white;
 
     font-size: 22px;
@@ -96,7 +97,7 @@
 }
 
 .month-calendar-header button:hover {
-    background: #748bbd;
+    background: var(--coffee-hover);
 }
 
 
@@ -119,10 +120,10 @@
     box-shadow: none;
 }
 
-/* Голубая полоса выбранной недели */
+/* Полоса выбранной недели */
 
 .month-calendar-grid .calendar-day.selected-week {
-    background: #b5bfd9;
+    background: #744733;
     color: white;
 }
 
@@ -142,9 +143,9 @@
     isolation: isolate;
 }
 
-/* Светло-голубая полоса */
+/* Выбранная неделя */
 .month-calendar-grid .calendar-day.selected-week {
-    background: #b5bfd9;
+    background: #744733;
     color: white;
 }
 
@@ -156,7 +157,7 @@
     background: linear-gradient(
             to right,
             transparent 50%,
-            #b5bfd9 50%
+            #744733 50%
     );
 }
 
@@ -165,7 +166,7 @@
     border-radius: 0;
     background: linear-gradient(
             to right,
-            #b5bfd9 50%,
+            #744733 50%,
             transparent 50%
     );
 }
@@ -176,10 +177,10 @@
 .month-calendar-grid .calendar-day.selected-week.week-end::before {
     content: "";
     position: absolute;
-    width: 140cqh;
+    width: min(130cqh, 100cqw);
     aspect-ratio: 1;
     border-radius: 50%;
-    background: #91a4ce;
+    background: var(--coffee-action);
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);

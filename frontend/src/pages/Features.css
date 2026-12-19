@@ -20,12 +20,12 @@
     padding: 7px 15px;
     border: none;
     border-radius: 22px;
-    background: #91a4ce;
+    background: var(--coffee-action);
     color: white;
     font: inherit;
 }
 .sidebar-menu button {
-    color: #62574f;
+    color: var(--coffee-ink);
     background: transparent;
     text-align: left;
 }
@@ -34,7 +34,7 @@
 .feature-form button:hover,
 .feature-page button:hover {
     color: white;
-    background: #748bbd;
+    background: var(--coffee-hover);
 }
 .schedule-tools, .week-controls, .modal-actions, .feature-page .controls, .actions {
     display: flex;
@@ -44,16 +44,16 @@
 }
 .schedule-tools { margin-left: auto; margin-right: 20px; }
 .week-controls { justify-content: center; margin-bottom: 12px; }
-.week-controls button { color: #6078a6; background: #e4e4e6; }
-.week-controls button:hover { background: #d7dfef; }
+.week-controls button { color: var(--coffee-ink); background: #e4e4e6; }
+.week-controls button:hover { background: #eadac8; }
 .schedule-filters select, .feature-form :is(input,select), .feature-page .controls :is(input,select) {
     min-width: 0;
     max-width: 100%;
-    border: 1px solid white;
+    border: 1px solid var(--coffee-action);
     border-radius: 22px;
     background: #fff9;
     padding: 8px 14px;
-    color: #62574f;
+    color: var(--coffee-ink);
     font-size: 16px;
 }
 .statistics-card button {
@@ -72,7 +72,7 @@
     flex: 1;
     white-space: normal;
     overflow-wrap: anywhere;
-    color: #506a98;
+    color: var(--coffee-ink);
 }
 .shift-work button { max-width: 100%; font-size: 11px; padding: 3px 6px; }
 .shift-work .shift-time {
@@ -101,9 +101,9 @@
     border-radius: 26px;
     padding: 14px;
 }
-.feature-table { width: 100%; color: #62574f; }
+.feature-table { width: 100%; color: var(--coffee-ink); }
 .feature-table :is(th, td) { padding: 8px 12px; }
-.feature-table th { color: #6078a6; }
+.feature-table th { color: var(--coffee-ink); }
 .feature-overlay {
     position: fixed;
     z-index: 10;
@@ -120,7 +120,7 @@
     background: #f0f0f2;
     border-radius: 32px;
     padding: 24px;
-    color: #62574f;
+    color: var(--coffee-ink);
     box-shadow: 0 12px 24px rgba(0,0,0,.12);
     overflow-wrap: anywhere;
 }
@@ -135,10 +135,10 @@
 .shift-card .name { font-weight: bold; }
 .notices-list .shift-card { cursor: pointer; }
 .modal-actions { justify-content: flex-end; }
-.feature-form button[type=button] { background: #dbd7d3; color: #62574f; }
+.feature-form button[type=button] { background: #dbd7d3; color: var(--coffee-ink); }
 .wish-hint, .error { padding: 10px 16px; border-radius: 18px; background: #d2e8d0; }
 .error { background: #ffe8e6; color: #8d342b; }
-@media (max-width: 760px) {
+@media (max-width: 768px) {
     .schedule-page { flex-direction: column; }
     .schedule-sidebar {
         width: 100%;
@@ -158,11 +158,98 @@
     .schedule-table { padding: 14px; min-height: 240px; border-radius: 28px; }
     .schedule-toolbar { padding: 10px 16px; font-size: 16px; }
     .schedule-toolbar input { padding: 6px 12px; font-size: 16px; }
-    .schedule-grid { grid-template-columns: 100px repeat(7, 104px); }
+    .schedule-grid { display: none; }
+    .schedule-left { display: contents; }
+    .schedule-right { gap: 12px; }
+    .mobile-calendar, .statistics-card { order: 1; min-height: 0; }
+    .mobile-calendar summary { font-weight: 600; }
+    .mobile-calendar[open] summary { margin-bottom: 14px; }
+    .schedule-filters {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 4px 10px;
+        border-radius: 24px;
+        padding: 10px 16px;
+    }
+    .schedule-filters h3 { display: none; }
+    .schedule-filters label { gap: 8px; min-height: 36px; font-size: 16px; }
+    .schedule-filters select { grid-column: 1 / -1; }
+    .schedule-toolbar input { min-width: 0; }
+    .day-picker {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+        gap: 3px;
+        margin-bottom: 12px;
+    }
+    .day-picker button {
+        border: none;
+        border-radius: 14px;
+        padding: 6px 0;
+        color: var(--coffee-ink);
+        background: #e4e4e6;
+    }
+    .day-picker strong { display: block; font-size: 16px; }
+    .day-picker [aria-pressed=true] { background: var(--coffee-action); color: white; }
+    .day-schedule article {
+        background: white;
+        border-radius: 18px;
+        padding: 12px;
+        margin-top: 10px;
+        font-size: 16px;
+        overflow-wrap: anywhere;
+    }
+    .day-schedule .shift-work {
+        margin-top: 8px;
+        font-size: 16px;
+        border-radius: 12px;
+        padding: 8px;
+    }
+    .day-schedule button { font-size: 15px; min-height: 40px; white-space: normal; }
+    .day-schedule .shift-time { text-decoration: underline; font-weight: 600; }
     .week-controls button { padding: 6px 9px; }
     .feature-page, .feature-form, .users-page, .user-details-page { padding: 14px; }
     .users-toolbar { flex-wrap: wrap; }
-    .users-table { overflow-x: auto; }
+    .users-table { padding: 14px; min-height: 0; border-radius: 24px; }
+    .users-table-heading { display: none; }
+    .users-row {
+        min-width: 0;
+        grid-template-columns: minmax(0, 1fr) 44px;
+        gap: 6px;
+        padding: 12px 0;
+    }
+    .users-row + .users-row, .stats-table tr + tr { border-top: 1px solid #c1b4a5; }
+    .users-employee { gap: 10px; }
+    .users-avatar { width: 40px; height: 40px; font-size: 16px; }
+    .users-action-button { grid-column: 2; grid-row: 1 / 3; }
+    .user-details-buttons { flex-wrap: wrap; gap: 8px; }
+    .feature-page { overflow-wrap: anywhere; }
+    .feature-page .controls label { max-width: 100%; }
+    .feature-form, .feature-overlay, .shift-card { grid-template-columns: minmax(0, 1fr); }
+    .feature-form :is(input, select, button), .shift-card button { max-width: 100%; min-height: 40px; }
+    .feature-overlay .feature-form {
+        overscroll-behavior: contain;
+        scroll-padding-bottom: 72px;
+        grid-auto-rows: max-content;
+    }
+    .feature-overlay .feature-form :is(input, select) { width: 100%; }
+    .feature-overlay .modal-actions:last-child {
+        position: sticky;
+        bottom: -14px;
+        padding: 10px 0 14px;
+        background: #f0f0f2;
+    }
+    .login-error-modal { max-height: calc(100dvh - 24px); overflow: auto; }
+    .stats-table thead { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
+    .stats-table tbody, .stats-table tr { display: block; }
+    .stats-table tr { padding: 8px 0; }
+    .stats-table td {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        text-align: right;
+        padding: 4px;
+    }
+    .stats-table td::before { content: attr(data-label); font-weight: 600; text-align: left; }
     .user-details-card { padding: 20px; }
     .user-details-card :is(.user-details-fields, .user-details-credentials) {
         display: grid;

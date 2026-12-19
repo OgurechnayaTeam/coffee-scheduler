@@ -1,6 +1,6 @@
 import MonthCalendar from '../components/MonthCalendar'
 import type { Page } from '../components/Sidebar'
-import { useEffect, useMemo, useRef, useState, FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, FormEvent } from 'react'
 import {
   api,
   Branch,
@@ -10,12 +10,21 @@ import {
   User,
   AuthState,
   MANAGER_ROLE,
+  availableForShifts,
   employeePosition,
 } from '../api/client'
 
 interface Props {
   auth: AuthState
   onNavigate: (page: Page) => void
+}
+
+const mobileScreen = window.matchMedia('(max-width: 768px)')
+const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
+
+function subscribeScreen(onChange: () => void) {
+  mobileScreen.addEventListener('change', onChange)
+  return () => mobileScreen.removeEventListener('change', onChange)
 }
 
 const TZ = 'Europe/Moscow'
@@ -116,6 +125,8 @@ const filters = [
 
 export default function SchedulePage({ auth, onNavigate }: Props) {
   const [selectedDate, setSelectedDate] = useState(todayInMoscow)
+  const mobile = useSyncExternalStore(subscribeScreen, () => mobileScreen.matches)
+  const selectedDay = toDateStr(selectedDate)
   const weekStart = useMemo(() => startOfWeek(selectedDate), [selectedDate])
   const [search, setSearch] = useState('')
   const [swapCount, setSwapCount] = useState(0)
@@ -127,6 +138,7 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
   const [tab, setTab] = useState<typeof filters[number][0]>('general')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [loadError, setLoadError] = useState('')
 
   // Уведомления
   const [unreadCount, setUnreadCount] = useState(0)
@@ -188,14 +200,14 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
     return `${userName(id)} (${employeePosition(u)})`
   }
 
-  const refreshUnread = async () => {
+  const refreshUnread = useCallback(async () => {
     try {
       const res = await api.unreadNotices()
       setUnreadCount(res.unread)
     } catch {
       // тихо игнорируем, чтобы не ломать экран
     }
-  }
+  }, [])
 
   const loadBranches = async () => {
     try {
@@ -208,10 +220,13 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
 
   // A slow response for a previous week must not replace the selected week.
   const latestLoad = useRef(0)
-  const loadData = async () => {
+  const loadData = useCallback(async (background = false) => {
     const request = ++latestLoad.current
-    setLoading(true)
-    setError('')
+    if (!background) {
+      setLoading(true)
+      setError('')
+      setLoadError('')
+    }
     try {
       const [sh, us] = await Promise.all([
         api.listShifts(rangeFrom, rangeTo, selectedBranchId ?? undefined),
@@ -220,14 +235,15 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
       if (request !== latestLoad.current) return
       setShifts(sh)
       setUsers(us)
+      setLoadError('')
     } catch (err: any) {
       if (request !== latestLoad.current) return
-      setShifts([])
-      setError(errorText(err) || 'Не удалось загрузить расписание')
+      if (!background) setShifts([])
+      setLoadError(errorText(err) || 'Не удалось обновить расписание')
     } finally {
       if (request === latestLoad.current) setLoading(false)
     }
-  }
+  }, [rangeFrom, rangeTo, selectedBranchId])
 
   useEffect(() => {
     api.listSwapRequests().then(list => setSwapCount(
@@ -240,8 +256,21 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
 
   useEffect(() => {
     loadData()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rangeFrom, rangeTo, selectedBranchId])
+    const refresh = () => {
+      if (document.hidden) return
+      loadData(true)
+      refreshUnread()
+    }
+    const timer = window.setInterval(refresh, 30_000)
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      latestLoad.current++
+      window.clearInterval(timer)
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [loadData, refreshUnread])
 
   const days = useMemo(
     () => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)),
@@ -316,9 +345,13 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
     }
   }, [showShiftModal, formUser, formDate, selectedBranchId])
 
+  const availableEmployees = users.filter(availableForShifts)
+  const currentShift = editingShift && shifts.find(s => s.id === editingShift.id)
+  const changedWhileEditing = editingShift && currentShift?.version !== editingShift.version
+  const readOnly = changedWhileEditing || currentShift?.has_attendance
+
   const openNewShift = (date?: string, employeeId?: number) => {
-    const candidates = users.filter(u => u.role !== MANAGER_ROLE)
-    const firstEmployee = employeeId ? usersById[employeeId] : candidates[0] || users[0]
+    const firstEmployee = employeeId ? usersById[employeeId] : availableEmployees.find(u => u.role !== MANAGER_ROLE) || availableEmployees[0]
     setEditingShift(null)
     setFormUser(employeeId || firstEmployee?.id || 0)
     setFormBranch(selectedBranchId || firstEmployee?.branch || 0)
@@ -344,9 +377,10 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
 
   const saveShift = async (e: FormEvent) => {
     e.preventDefault()
+    if (readOnly) return
     setFormError('')
-    if (!formUser) {
-      setFormError('Выберите сотрудника')
+    if (!availableEmployees.some(user => user.id === formUser)) {
+      setFormError('Выберите активного сотрудника, который не находится в отпуске.')
       return
     }
     if (!formDate || !formStart || !formEnd) {
@@ -374,6 +408,10 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
         await api.createShift(payload)
       }
       setShowShiftModal(false)
+      if (mobile && formDate !== selectedDay) {
+        setSelectedDate(parseLocalDate(formDate))
+        if (formDate < weekFrom || formDate > weekTo) return
+      }
       await loadData()
     } catch (err: any) {
       setFormError(errorText(err))
@@ -469,6 +507,8 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
   const openNotices = async () => {
     setShowNoticesModal(true)
     setNoticesError('')
+    loadData(true)
+    refreshUnread()
     try {
       const list = await api.listNotices()
       setNotices(list)
@@ -490,6 +530,13 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
     }
   }
 
+  const calendar = (
+    <MonthCalendar selectedDate={selectedDate} onDateSelect={setSelectedDate}
+      shiftDates={new Set(filteredShifts.map(s => s.date_shift))}
+      wishDates={new Set(wishes.map(w => w.leave_date!))}
+    />
+  )
+  const dayShifts = visibleShifts.filter(s => s.date_shift === selectedDay)
   const employeeIds = [...new Set([...visibleShifts.map(s => s.user), ...weekWishes.map(w => w.user)])]
   const weekTitle = [days[0], days[6]].map(d =>
     d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })
@@ -497,11 +544,21 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
 
   async function acceptShift(shift: Shift) {
     try {
-      await api.acceptShift(shift.id)
+      await api.acceptShift(shift.id, shift.version)
       await loadData()
     } catch (err) {
+      await loadData(true)
       setError(errorText(err))
     }
+  }
+
+  function wishCard(w: ShiftWish) {
+    return (
+      <div key={w.id} className="day-wish">
+        <strong>{w.check_manager ? '✓ Согласовано' : 'Пожелание'}</strong>
+        {w.comment && <div>{w.comment}</div>}
+      </div>
+    )
   }
 
   function shiftCell(s: Shift) {
@@ -509,19 +566,20 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
     return (
       <div className={'shift-cell shift-work' + (s.is_published ? '' : ' draft')} key={s.id}>
         {isManager ? (
-          <button className="shift-time" title="Изменить" onClick={() => openEditShift(s)}>
+          <button className="shift-time" title={s.has_attendance ? 'Просмотр' : 'Изменить'} onClick={() => openEditShift(s)}>
             {formatTime(s.dbegin)} – {formatTime(s.dend)}
+            {mobile && (s.has_attendance ? ' · Просмотр' : ' · Изменить')}
           </button>
         ) : <span>{formatTime(s.dbegin)} – {formatTime(s.dend)}</span>}
-        {branch && <small>{branch.name}</small>}
+        {(branch || mobile) && <small>{branch?.name || 'Кофейня не указана'}</small>}
+        {mobile && s.is_published && <small>{s.check_user ? 'Смена принята' : 'Опубликовано'}</small>}
         {!s.is_published && <small>Черновик</small>}
         {s.modified_after_publish && <small>Изменено после публикации</small>}
         {tab === 'personal' && colleagueNames[s.id]?.length > 0 &&
           <small className="colleagues">Коллеги: {colleagueNames[s.id].join(', ')}</small>}
-        {s.is_published && s.user === auth.userId && (
-          s.check_user ? <small>Принято</small> :
-            <button onClick={() => acceptShift(s)}>Принять</button>
-        )}
+        {!mobile && s.is_published && s.user === auth.userId && s.check_user && <small>Принято</small>}
+        {s.is_published && s.user === auth.userId && !s.check_user &&
+          <button onClick={() => acceptShift(s)}>Принять</button>}
         {isManager && !s.is_published &&
           <button onClick={() => publishShift(s)}>Опубликовать</button>}
       </div>
@@ -548,12 +606,16 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
       </header>
       <main className="schedule-main">
         <section className="schedule-left">
-          <div className="placeholder-card">
-            <MonthCalendar selectedDate={selectedDate} onDateSelect={setSelectedDate}
-              shiftDates={new Set(filteredShifts.map(s => s.date_shift))}
-              wishDates={new Set(wishes.map(w => w.leave_date!))}
-            />
-          </div>
+          {mobile ? (
+            <details className="placeholder-card mobile-calendar">
+              <summary>Календарь на месяц</summary>
+              {calendar}
+            </details>
+          ) : (
+            <div className="placeholder-card">
+              {calendar}
+            </div>
+          )}
           <div className="placeholder-card schedule-filters">
             <h3>Расписание</h3>
             {filters.map(([value, label]) =>
@@ -572,9 +634,9 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
             )}
           </div>
           <div className="placeholder-card statistics-card">
-            <div className="statistics-line">Смен на неделе : <strong>{totals.count}</strong></div>
-            <div className="statistics-line">Общее количество часов :
-              <strong>{totals.hours} ч {pad(totals.minutes)} мин</strong>
+            <div className="statistics-line">Смен на неделе : <strong>{loading || loadError ? '—' : totals.count}</strong></div>
+            <div className="statistics-line">Плановые часы:
+              <strong>{loading || loadError ? '—' : `${totals.hours} ч ${pad(totals.minutes)} мин`}</strong>
             </div>
             <button className="statistics-line" onClick={() => onNavigate('swaps')}>
               Запрос на обмен: <strong className="statistics-requests">{swapCount}</strong>
@@ -592,18 +654,47 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
               <button onClick={() => setSelectedDate(todayInMoscow())}>Текущая</button>
               <button onClick={() => setSelectedDate(addDays(selectedDate, 7))}>След. →</button>
             </div>
-            {error && <div className="error" role="alert">{error}</div>}
+            {mobile && (
+              <div className="day-picker" role="group" aria-label="День недели">
+                {days.map((day, index) => (
+                  <button key={toDateStr(day)} aria-pressed={toDateStr(day) === selectedDay}
+                          aria-label={day.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })}
+                          onClick={() => setSelectedDate(day)}>
+                    {weekdays[index]}<strong>{pad(day.getDate())}</strong>
+                  </button>
+                ))}
+              </div>
+            )}
             {wishesManageError && <div className="error" role="alert">{wishesManageError}</div>}
+            {(error || loadError) && <div className="error" role="alert">{error || loadError}</div>}
             {loading ? <div className="schedule-empty">Загрузка…</div> :
+              mobile ? (
+                <div className="day-schedule" aria-live="polite">
+                  {!dayShifts.length && !loadError && <p>На этот день смен нет</p>}
+                  {weekWishes.filter(w => w.leave_date === selectedDay).map(w => (
+                    <article key={w.id}>
+                      <strong>{userName(w.user)}</strong>
+                      {wishCard(w)}
+                    </article>
+                  ))}
+                  {dayShifts.map(shift => (
+                    <article key={shift.id}>
+                      <strong>{userName(shift.user)}</strong>
+                      <div>{usersById[shift.user] && employeePosition(usersById[shift.user])}</div>
+                      {shiftCell(shift)}
+                    </article>
+                  ))}
+                </div>
+              ) :
               <div className="schedule-grid">
                 <div className="schedule-grid-empty" />
                 {days.map((d, index) =>
                   <div className="schedule-day-header" key={index}>
                     <strong>{pad(d.getDate())}</strong>
-                    <span>{['Пн','Вт','Ср','Чт','Пт','Сб','Вс'][index]}</span>
+                    <span>{weekdays[index]}</span>
                   </div>
                 )}
-                {employeeIds.length === 0 && !error &&
+                {employeeIds.length === 0 && !error && !loadError &&
                   <div className="schedule-empty">На этой неделе смен нет</div>}
                 {employeeIds.map(id => (
                   <div className="schedule-row" key={id}>
@@ -618,13 +709,8 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
                       return (
                         <div className="shift-stack" key={date}>
                           {shifts.map(shiftCell)}
-                          {notes.map(w => (
-                            <div key={w.id} className="day-wish">
-                              <strong>{w.check_manager ? '✓ Согласовано' : 'Пожелание'}</strong>
-                              {w.comment && <div>{w.comment}</div>}
-                            </div>
-                          ))}
-                          {!shifts.length && (isManager ? (
+                          {notes.map(wishCard)}
+                          {!shifts.length && (isManager && usersById[id] && availableForShifts(usersById[id]) ? (
                             <button className="shift-cell shift-off" onClick={() => openNewShift(date, id)}
                               aria-label={`Добавить смену — ${userName(id)}, ${date}`}>+ Смена</button>
                           ) : !notes.length && <div className="shift-cell shift-off">Выходной</div>)}
@@ -647,12 +733,17 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
             onSubmit={saveShift}
             onClick={e => e.stopPropagation()}
           >
-            <h2>{editingShift ? 'Редактировать смену' : 'Добавить смену'}</h2>
+            <h2>{readOnly ? 'Смена' : editingShift ? 'Редактировать смену' : 'Добавить смену'}</h2>
+            {changedWhileEditing
+              ? <div className="error" role="alert">Расписание изменилось. Закройте форму и откройте смену заново.</div>
+              : currentShift?.has_attendance &&
+                <div>По смене уже есть отметка. Изменение и удаление недоступны.</div>}
 
             <label>
               Сотрудник
               <select
                 value={formUser}
+                disabled={readOnly}
                 onChange={e => {
                   const uid = Number(e.target.value)
                   setFormUser(uid)
@@ -661,7 +752,9 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
                 }}
               >
                 <option value={0}>— выберите —</option>
-                {users.map(u => (
+                {usersById[formUser] && !availableForShifts(usersById[formUser]) &&
+                  <option value={formUser} disabled>{userLabel(formUser)} — недоступен</option>}
+                {availableEmployees.map(u => (
                   <option key={u.id} value={u.id}>
                     {userLabel(u.id)}
                   </option>
@@ -674,6 +767,7 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
                 Кофейня
                 <select
                   value={formBranch}
+                  disabled={readOnly}
                   onChange={e => setFormBranch(Number(e.target.value))}
                 >
                   <option value={0}>— не указана —</option>
@@ -691,6 +785,7 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
               <input
                 type="date"
                 value={formDate}
+                disabled={readOnly}
                 onChange={e => setFormDate(e.target.value)}
               />
             </label>
@@ -700,6 +795,7 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
               <input
                 type="time"
                 value={formStart}
+                disabled={readOnly}
                 onChange={e => setFormStart(e.target.value)}
               />
             </label>
@@ -709,6 +805,7 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
               <input
                 type="time"
                 value={formEnd}
+                disabled={readOnly}
                 onChange={e => setFormEnd(e.target.value)}
               />
             </label>
@@ -724,9 +821,9 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
               </div>
             )}
 
-            {editingShift && (
+            {editingShift && !readOnly && (
               <div className="modal-actions">
-                {editingShift.is_published &&
+                {editingShift.is_published && new Date(editingShift.dbegin).getTime() <= Date.now() &&
                   <button type="button" onClick={() => markAbsent(editingShift)}>Не пришёл</button>}
                 <button type="button" onClick={() => deleteShift(editingShift)}>Удалить</button>
               </div>
@@ -738,11 +835,11 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
                 type="button"
                 onClick={() => setShowShiftModal(false)}
               >
-                Отмена
+                {readOnly ? 'Закрыть' : 'Отмена'}
               </button>
-              <button type="submit" disabled={savingShift}>
+              {!readOnly && <button type="submit" disabled={savingShift}>
                 {savingShift ? 'Сохранение…' : 'Сохранить'}
-              </button>
+              </button>}
             </div>
           </form>
         </div>

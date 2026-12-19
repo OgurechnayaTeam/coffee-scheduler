@@ -3,7 +3,7 @@
     flex: 1;
     min-width: 0;
     padding: 0 24px 24px;
-    color: white;
+    color: var(--coffee-ink);
     font-family: Arial, sans-serif;
 }
 
@@ -34,15 +34,15 @@
     min-width: 120px;
     max-width: 550px;
     padding: 10px 16px;
-    border: 1px solid white;
+    border: 1px solid var(--coffee-action);
     border-radius: 30px;
     background: transparent;
-    color: white;
+    color: var(--coffee-ink);
     font-size: 18px;
 }
 
 .users-toolbar > input::placeholder {
-    color: white;
+    color: var(--coffee-ink);
 }
 
 .users-active-filter {
@@ -58,7 +58,7 @@
 .users-active-filter input {
     width: 36px;
     height: 20px;
-    accent-color: #ad4cf5;
+    accent-color: var(--coffee-action);
     cursor: pointer;
 }
 
@@ -66,7 +66,7 @@
     border: none;
     border-radius: 24px;
     padding: 8px 20px;
-    background: #91a4ce;
+    background: var(--coffee-action);
     color: white;
     font-size: 17px;
     cursor: pointer;
@@ -78,7 +78,7 @@
     padding: 30px 40px;
     border-radius: 44px;
     background: #f0f0f2;
-    color: #62574f;
+    color: var(--coffee-ink);
     box-shadow: 0 15px 25px rgba(0,0,0,0.12);
 }
 
@@ -92,7 +92,7 @@
 
 .users-table-heading {
     padding-left: 100px;
-    color: #b1a18d;
+    color: var(--coffee-ink);
     font-size: 20px;
     font-weight: bold;
 }
@@ -117,7 +117,7 @@
     justify-content: center;
     border-radius: 50%;
     background: #dad7d5;
-    color: #b1a18d;
+    color: var(--coffee-ink);
     font-size: 22px;
     font-weight: bold;
 }
@@ -147,18 +147,18 @@
 
 .users-status-active {
     background: #c1e1cc;
-    color: #40aa68;
+    color: #18502e;
 }
 
 .users-status-vacation {
     background: #f4d8b7;
-    color: #ff8c00;
+    color: #763900;
 }
 
 .users-action-button {
     border: none;
     background: transparent;
-    color: #62574f;
+    color: var(--coffee-ink);
     font-size: 26px;
     cursor: pointer;
 }
@@ -191,7 +191,7 @@
     border: none;
     background: transparent;
 
-    color: #62574f;
+    color: var(--coffee-ink);
     font-family: inherit;
     font-size: 18px;
     font-weight: 700;
@@ -201,5 +201,5 @@
 }
 
 .users-name-button:hover {
-    color: #91a4ce;
+    color: var(--coffee-ink);
 }
