@@ -1,8 +1,22 @@
 # Coffee Scheduler
 
-**Project 4 · FamilyCoffee** · [Live demo](https://ogurechnayateam.github.io/coffee-scheduler/) · [Requirements (RU)](REQUIREMENTS.ru.md) · [Project list](https://docs.yandex.ru/edit/d/wEr1md9u60SUL4QS-MJRhSPegnqahzm72s0qoIz-cKg6a0x5OTVxdjhMQQ?from_public=1) · [Русский](README.ru.md)
+**Project 4 · FamilyCoffee** · [Requirements (RU)](REQUIREMENTS.ru.md) · [Project list](https://docs.yandex.ru/edit/d/wEr1md9u60SUL4QS-MJRhSPegnqahzm72s0qoIz-cKg6a0x5OTVxdjhMQQ?from_public=1) · [Русский](README.ru.md)
 
 Managers plan café shifts around staff availability. Employees can see who’s working with them, confirm shifts and track their hours.
+
+## [Try the live demo](https://ogurechnayateam.github.io/coffee-scheduler/)
+
+**Shared password for all six demo accounts** · `demodemo`
+
+| Role | Username | What to try |
+| --- | --- | --- |
+| Manager | `demo_manager` | Review staff preferences and draft shifts |
+| Barista | `demo_anna`, `demo_olga` | Check personal shifts and planned hours |
+| Cook | `demo_ivan` | Filter the schedule by job title |
+| Employee | `demo_max` | Compare shifts across cafés |
+| Trainee | `demo_lena` | View published shifts |
+
+The interface is in Russian. The first sign-in may take up to a minute while the server wakes up. Everyone shares the same data. Use fictional details and leave account passwords unchanged.
 
 <a href="docs/demo-schedule.png"><img src="docs/demo-schedule.png" width="560" alt="Manager schedule for December 14–20 showing 11 shifts across two cafés and 62 hours 30 minutes planned."></a>
 

@@ -1,8 +1,22 @@
 # Coffee Scheduler
 
-**Проект № 4 · FamilyCoffee** · [Демо](https://ogurechnayateam.github.io/coffee-scheduler/) · [Требования](REQUIREMENTS.ru.md) · [Список проектов](https://docs.yandex.ru/edit/d/wEr1md9u60SUL4QS-MJRhSPegnqahzm72s0qoIz-cKg6a0x5OTVxdjhMQQ?from_public=1) · [English](README.md)
+**Проект № 4 · FamilyCoffee** · [Требования](REQUIREMENTS.ru.md) · [Список проектов](https://docs.yandex.ru/edit/d/wEr1md9u60SUL4QS-MJRhSPegnqahzm72s0qoIz-cKg6a0x5OTVxdjhMQQ?from_public=1) · [English](README.md)
 
 Управляющий планирует смены в кофейнях с учётом пожеланий команды. Сотрудники видят коллег по смене, подтверждают выход и сверяют часы.
+
+## [Открыть демоверсию](https://ogurechnayateam.github.io/coffee-scheduler/)
+
+**Общий пароль для всех шести аккаунтов** · `demodemo`
+
+| Роль | Логин | Что попробовать |
+| --- | --- | --- |
+| Управляющий | `demo_manager` | Посмотреть пожелания команды и черновики смен |
+| Бариста | `demo_anna`, `demo_olga` | Проверить личное расписание и плановые часы |
+| Повар | `demo_ivan` | Отфильтровать смены по должности |
+| Сотрудник | `demo_max` | Сравнить смены в разных кофейнях |
+| Стажёр | `demo_lena` | Посмотреть опубликованные смены |
+
+При первом входе сервер может запускаться до минуты. Данные общие для всех посетителей. Используйте вымышленные данные и не меняйте пароли аккаунтов.
 
 <a href="docs/demo-schedule.png"><img src="docs/demo-schedule.png" width="560" alt="Расписание управляющего на 14–20 декабря. В двух кофейнях запланировано 11 смен на 62 ч 30 мин."></a>
 
