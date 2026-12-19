@@ -24,7 +24,7 @@ class SeedDemoTests(TestCase):
         self.assertCountEqual(Branch.objects.values_list("name", flat=True), ["Центр", "Парк"])
         self.assertEqual(User.objects.count(), 6)
         self.assertFalse(User.objects.filter(is_staff=True).exists())
-        self.assertEqual(Shift.objects.count(), 21)
+        self.assertEqual(Shift.objects.count(), 24)
         self.assertEqual(ShiftVisit.objects.count(), 4)
         self.assertEqual(ShiftSwapRequest.objects.count(), 2)
         for shift in Shift.objects.all():
@@ -37,6 +37,9 @@ class SeedDemoTests(TestCase):
             sessions[login] = headers
             schedule = self.client.get("/api/shifts/", headers=headers).json()
             self.assertEqual(any(not row["is_published"] for row in schedule), login == "demo_manager")
+        manager = User.objects.get(login="demo_manager")
+        self.assertEqual(manager.shifts.filter(is_published=True).count(), 3)
+        self.assertEqual(manager.wishes.get().leave_date, day + timedelta(days=3))
         anna = User.objects.get(login="demo_anna")
         self.assertTrue(anna.shifts.filter(date_shift=day, is_published=True).exists())
         self.assertEqual(anna.wishes.get().leave_date, day + timedelta(days=1))
@@ -66,7 +69,7 @@ class SeedDemoTests(TestCase):
         self.assertTrue(shift.user.check_password("fixture-password"))
         self.assertEqual(User.objects.count(), 7)
         self.assertCountEqual(Branch.objects.values_list("name", flat=True), ["Центр", "Парк"])
-        self.assertEqual(Shift.objects.count(), 21)
+        self.assertEqual(Shift.objects.count(), 24)
         self.assertFalse(other.shifts.exists())
 
     def test_login_collision_and_custom_prefix(self):

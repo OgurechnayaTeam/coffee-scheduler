@@ -442,6 +442,22 @@
 
 
 
+.day-wish {
+    padding: 6px;
+    border-radius: 10px;
+    background: #fff0cd;
+    color: #704812;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+.shift-stack .shift-off {
+    flex: 1;
+    color: #345849;
+    border: 0;
+}
+.shift-stack button.shift-off:hover {
+    background: #b6dcb9;
+}
 .sidebar-button:not(.active) img, .sidebar-logo-icon, .profile-icon {
     filter: brightness(0.2);
 }

@@ -47,7 +47,7 @@ docker compose exec backend python manage.py seed_demo
 
 Without Docker, activate the virtual environment in `backend/`, run `python manage.py migrate`, then `python manage.py seed_demo`.
 
-The command creates two cafés, six accounts and 21 shifts around today. Sign in to the [web app](http://localhost:5173/) as `demo_manager`, `demo_anna` (barista) or `demo_ivan` (cook). Save the shared password printed on the first run. To supply your own, set `DEMO_PASSWORD` in the backend environment before running the command.
+The command creates two cafés, six accounts and 24 shifts around today. Sign in to the [web app](http://localhost:5173/) as `demo_manager`, `demo_anna` (barista) or `demo_ivan` (cook). Save the shared password printed on the first run. To supply your own, set `DEMO_PASSWORD` in the backend environment before running the command.
 
 Rerunning with the same logins leaves existing data and passwords untouched. To add a separate dataset, append `--prefix training` for logins such as `training_anna`. Use `--date YYYY-MM-DD` to choose a different reference day. See the [roadmap scenarios](ROADMAP.md#проверка-после-загрузки-данных) for examples.
 

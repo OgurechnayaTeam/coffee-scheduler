@@ -87,6 +87,12 @@ def seed_schedule(staff, today):
         add("anna", offset, time(12), time(18))
         add("ivan", offset, time(15), time(20))
         add("olga", offset, time(10), time(16, 30))
+    for offset in (0, 2, 4):
+        add("manager", offset, time(9), time(17))
+    ShiftWish.objects.create(
+        user=manager, leave_date=today + timedelta(days=3), comment="Нужен выходной",
+    )
+
     add("lena", 0, time(13), time(17))
     add("max", 1, time(8), time(12))
     add("max", 2, time(10), time(16), branch=staff["olga"].branch)

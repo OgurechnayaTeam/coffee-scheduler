@@ -36,7 +36,7 @@ FamilyCoffee — сеть кофеен. Управляющий составля�
 
 ## Тестовые данные
 
-- [x] Команда [`seed_demo`](backend/scheduling/management/commands/seed_demo.py) создаёт в SQLite или PostgreSQL две кофейни, шесть учётных записей и 21 смену. Повторный запуск с тем же префиксом сохраняет внесённые изменения.
+- [x] Команда [`seed_demo`](backend/scheduling/management/commands/seed_demo.py) создаёт в SQLite или PostgreSQL две кофейни, шесть учётных записей и 24 смены. Повторный запуск с тем же префиксом сохраняет внесённые изменения.
 
 После запуска Docker Compose выполните в корне проекта `docker compose exec backend python manage.py seed_demo`. Для локального запуска после миграций выполните `python manage.py seed_demo` в каталоге `backend/`. Сохраните пароль из вывода и откройте [приложение](http://localhost:5173/). [Инструкция по загрузке данных](USAGE.ru.md#тестовые-данные) описывает выбор даты и повторный запуск.
 
