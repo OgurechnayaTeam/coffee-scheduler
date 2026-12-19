@@ -7,10 +7,22 @@ Coffee Scheduler is a student project for planning shifts in a small café chain
 ## Current status
 
 - **Sign-in** uses the Django API. Create the first manager account in Django admin or load the test data below.
-- **The schedule** loads shifts for the selected week from Django. Managers can review preferences and create, edit and publish shifts. Employees can confirm published shifts and see their planned hours and colleagues. Use the menu in the sidebar for profiles, attendance, swaps and hours reports.
+- **The schedule** loads shifts for the selected week from Django. Managers can review preferences and create, edit and publish shifts. Employees can confirm published shifts and see their planned hours and colleagues. Use the ☰ menu for profiles, attendance, swaps and hours reports.
 - **The staff directory** loads accounts from Django. Employees can search, filter and view cards. Managers can create accounts and save changes to names, job titles, roles, cafés, status and credentials. Job titles control schedule filters. Only roles grant manager access. Manage Django administrators in Django admin.
+- **Mobile schedule.** At viewport widths up to and including 768 px, select one of seven dates to see daily shift cards. Wider screens show the weekly grid.
+- **Hours.** Planned hours cover the selected week and reflect active filters and search results. The statistics page compares planned and actual hours and provides a CSV download.
+
+The interface uses higher-contrast coffee tones and visible keyboard focus. The HTML declares Russian as the page language and requests that browsers skip automatic translation.
 
 Use test data only. The API does not yet enforce all role restrictions.
+
+## Technology stack
+
+| Component | Technologies |
+| --- | --- |
+| Frontend | React, TypeScript, Vite, Bootstrap |
+| Backend | Python 3.12, Django 5.2, Django REST Framework |
+| Database | PostgreSQL in Docker Compose, SQLite for local development |
 
 ## Run with Docker
 
@@ -22,6 +34,8 @@ From a checkout or the extracted `coffee-scheduler-sources.zip` release archive,
 4. Create two users, one manager («Управляющий») and one employee («Сотрудник»). Use either of those accounts to sign in to the [web app](http://localhost:5173/).
 
 Open the [API documentation](http://localhost:8000/api/docs/) while the server is running. Stop the services with `docker compose down`.
+
+For an existing installation, apply pending migrations. Migration `0010_clean_branch_names` removes the `(demo)` or `(демо)` suffix from «Центр» and «Парк» while preserving branch IDs. There is no need to run `seed_demo` again. See the [Compose upgrade instructions in Russian](USAGE.ru.md#обновление-работающего-проекта).
 
 ## Load test data
 
