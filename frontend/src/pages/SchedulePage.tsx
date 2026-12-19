@@ -1,6 +1,6 @@
 import MonthCalendar from '../components/MonthCalendar'
 import type { Page } from '../components/Sidebar'
-import { useEffect, useMemo, useRef, useState, FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, FormEvent } from 'react'
 import {
   api,
   Branch,
@@ -10,6 +10,7 @@ import {
   User,
   AuthState,
   MANAGER_ROLE,
+  availableForShifts,
   employeePosition,
 } from '../api/client'
 
@@ -127,6 +128,7 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
   const [tab, setTab] = useState<typeof filters[number][0]>('general')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [loadError, setLoadError] = useState('')
 
   // Уведомления
   const [unreadCount, setUnreadCount] = useState(0)
@@ -183,14 +185,14 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
     return `${userName(id)} (${employeePosition(u)})`
   }
 
-  const refreshUnread = async () => {
+  const refreshUnread = useCallback(async () => {
     try {
       const res = await api.unreadNotices()
       setUnreadCount(res.unread)
     } catch {
       // тихо игнорируем, чтобы не ломать экран
     }
-  }
+  }, [])
 
   const loadBranches = async () => {
     try {
@@ -203,10 +205,13 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
 
   // A slow response for a previous week must not replace the selected week.
   const latestLoad = useRef(0)
-  const loadData = async () => {
+  const loadData = useCallback(async (background = false) => {
     const request = ++latestLoad.current
-    setLoading(true)
-    setError('')
+    if (!background) {
+      setLoading(true)
+      setError('')
+      setLoadError('')
+    }
     try {
       const [sh, us] = await Promise.all([
         api.listShifts(weekFrom, weekTo, selectedBranchId ?? undefined),
@@ -215,14 +220,15 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
       if (request !== latestLoad.current) return
       setShifts(sh)
       setUsers(us)
+      setLoadError('')
     } catch (err: any) {
       if (request !== latestLoad.current) return
-      setShifts([])
-      setError(errorText(err) || 'Не удалось загрузить расписание')
+      if (!background) setShifts([])
+      setLoadError(errorText(err) || 'Не удалось обновить расписание')
     } finally {
       if (request === latestLoad.current) setLoading(false)
     }
-  }
+  }, [weekFrom, weekTo, selectedBranchId])
 
   useEffect(() => {
     api.listSwapRequests().then(list => setSwapCount(
@@ -235,8 +241,21 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
 
   useEffect(() => {
     loadData()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [weekFrom, weekTo, selectedBranchId])
+    const refresh = () => {
+      if (document.hidden) return
+      loadData(true)
+      refreshUnread()
+    }
+    const timer = window.setInterval(refresh, 30_000)
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      latestLoad.current++
+      window.clearInterval(timer)
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [loadData, refreshUnread])
 
   const days = useMemo(
     () => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)),
@@ -306,9 +325,13 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
     }
   }, [showShiftModal, formUser, formDate, selectedBranchId])
 
+  const availableEmployees = users.filter(availableForShifts)
+  const currentShift = editingShift && shifts.find(s => s.id === editingShift.id)
+  const changedWhileEditing = editingShift && currentShift?.version !== editingShift.version
+  const readOnly = changedWhileEditing || currentShift?.has_attendance
+
   const openNewShift = (date?: string) => {
-    const candidates = users.filter(u => u.role !== MANAGER_ROLE)
-    const firstEmployee = candidates[0] || users[0]
+    const firstEmployee = availableEmployees.find(u => u.role !== MANAGER_ROLE) || availableEmployees[0]
     setEditingShift(null)
     setFormUser(firstEmployee?.id || 0)
     setFormBranch(selectedBranchId || firstEmployee?.branch || 0)
@@ -334,9 +357,10 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
 
   const saveShift = async (e: FormEvent) => {
     e.preventDefault()
+    if (readOnly) return
     setFormError('')
-    if (!formUser) {
-      setFormError('Выберите сотрудника')
+    if (!availableEmployees.some(user => user.id === formUser)) {
+      setFormError('Выберите активного сотрудника, который не находится в отпуске.')
       return
     }
     if (!formDate || !formStart || !formEnd) {
@@ -460,6 +484,8 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
   const openNotices = async () => {
     setShowNoticesModal(true)
     setNoticesError('')
+    loadData(true)
+    refreshUnread()
     try {
       const list = await api.listNotices()
       setNotices(list)
@@ -488,9 +514,10 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
 
   async function acceptShift(shift: Shift) {
     try {
-      await api.acceptShift(shift.id)
+      await api.acceptShift(shift.id, shift.version)
       await loadData()
     } catch (err) {
+      await loadData(true)
       setError(errorText(err))
     }
   }
@@ -580,7 +607,7 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
               <button onClick={() => setSelectedDate(todayInMoscow())}>Текущая</button>
               <button onClick={() => setSelectedDate(addDays(selectedDate, 7))}>След. →</button>
             </div>
-            {error && <div className="error" role="alert">{error}</div>}
+            {(error || loadError) && <div className="error" role="alert">{error || loadError}</div>}
             {loading ? <div className="schedule-empty">Загрузка…</div> :
               <div className="schedule-grid">
                 <div className="schedule-grid-empty" />
@@ -590,7 +617,7 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
                     <span>{['Пн','Вт','Ср','Чт','Пт','Сб','Вс'][index]}</span>
                   </div>
                 )}
-                {employeeIds.length === 0 && !error &&
+                {employeeIds.length === 0 && !error && !loadError &&
                   <div className="schedule-empty">На этой неделе смен нет</div>}
                 {employeeIds.map(id => (
                   <div className="schedule-row" key={id}>
@@ -621,12 +648,17 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
             onSubmit={saveShift}
             onClick={e => e.stopPropagation()}
           >
-            <h2>{editingShift ? 'Редактировать смену' : 'Добавить смену'}</h2>
+            <h2>{readOnly ? 'Смена' : editingShift ? 'Редактировать смену' : 'Добавить смену'}</h2>
+            {changedWhileEditing
+              ? <div className="error" role="alert">Расписание изменилось. Закройте форму и откройте смену заново.</div>
+              : currentShift?.has_attendance &&
+                <div>По смене уже есть отметка. Изменение и удаление недоступны.</div>}
 
             <label>
               Сотрудник
               <select
                 value={formUser}
+                disabled={readOnly}
                 onChange={e => {
                   const uid = Number(e.target.value)
                   setFormUser(uid)
@@ -635,7 +667,9 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
                 }}
               >
                 <option value={0}>— выберите —</option>
-                {users.map(u => (
+                {usersById[formUser] && !availableForShifts(usersById[formUser]) &&
+                  <option value={formUser} disabled>{userLabel(formUser)} — недоступен</option>}
+                {availableEmployees.map(u => (
                   <option key={u.id} value={u.id}>
                     {userLabel(u.id)}
                   </option>
@@ -648,6 +682,7 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
                 Кофейня
                 <select
                   value={formBranch}
+                  disabled={readOnly}
                   onChange={e => setFormBranch(Number(e.target.value))}
                 >
                   <option value={0}>— не указана —</option>
@@ -665,6 +700,7 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
               <input
                 type="date"
                 value={formDate}
+                disabled={readOnly}
                 onChange={e => setFormDate(e.target.value)}
               />
             </label>
@@ -674,6 +710,7 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
               <input
                 type="time"
                 value={formStart}
+                disabled={readOnly}
                 onChange={e => setFormStart(e.target.value)}
               />
             </label>
@@ -683,6 +720,7 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
               <input
                 type="time"
                 value={formEnd}
+                disabled={readOnly}
                 onChange={e => setFormEnd(e.target.value)}
               />
             </label>
@@ -698,9 +736,9 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
               </div>
             )}
 
-            {editingShift && (
+            {editingShift && !readOnly && (
               <div className="modal-actions">
-                {editingShift.is_published &&
+                {editingShift.is_published && new Date(editingShift.dbegin).getTime() <= Date.now() &&
                   <button type="button" onClick={() => markAbsent(editingShift)}>Не пришёл</button>}
                 <button type="button" onClick={() => deleteShift(editingShift)}>Удалить</button>
               </div>
@@ -712,11 +750,11 @@ export default function SchedulePage({ auth, onNavigate }: Props) {
                 type="button"
                 onClick={() => setShowShiftModal(false)}
               >
-                Отмена
+                {readOnly ? 'Закрыть' : 'Отмена'}
               </button>
-              <button type="submit" disabled={savingShift}>
+              {!readOnly && <button type="submit" disabled={savingShift}>
                 {savingShift ? 'Сохранение…' : 'Сохранить'}
-              </button>
+              </button>}
             </div>
           </form>
         </div>

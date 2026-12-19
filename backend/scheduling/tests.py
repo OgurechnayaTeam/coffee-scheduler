@@ -1,4 +1,5 @@
 from datetime import datetime, time, timedelta
+from unittest.mock import patch
 
 from django.core.management import call_command
 from django.test import TestCase
@@ -248,7 +249,7 @@ class WishAndVisitTests(BaseApiTests):
         self.assertIn("worked_hours", r.data)
 
     def test_mark_absent(self):
-        shift = self.make_shift(self.ivan)
+        shift = self.make_shift(self.ivan, date_shift=timezone.localdate() - timedelta(days=1))
         self.auth(self.manager)
         r = self.client.post(
             f"/api/shifts/{shift.id}/mark_absent/", {}, format="json"
@@ -417,10 +418,10 @@ class CompatibilityTests(BaseApiTests):
         shift = self.make_shift(self.anna)
         path = f"/api/shifts/{shift.pk}/accept/"
         self.auth(self.ivan)
-        self.assertEqual(self.client.post(path).status_code, 403)
+        self.assertEqual(self.client.post(path, {"version": shift.version}).status_code, 403)
         self.auth(self.anna)
-        self.assertTrue(self.client.post(path).data["check_user"])
-        self.assertEqual(self.client.post(path).status_code, 200)
+        self.assertTrue(self.client.post(path, {"version": shift.version}).data["check_user"])
+        self.assertEqual(self.client.post(path, {"version": shift.version}).status_code, 200)
         shift.refresh_from_db()
         self.assertTrue(shift.check_user)
         self.assertEqual(shift.history.filter(changed_by=self.anna).count(), 1)
@@ -441,7 +442,8 @@ class CompatibilityTests(BaseApiTests):
         first = self.make_shift(self.anna, hour=8)
         second = self.make_shift(self.anna, hour=14)
         self.auth(self.manager)
-        visit = self.client.post(f"/api/shifts/{first.pk}/mark_absent/").data
+        with patch("django.utils.timezone.now", return_value=first.dend):
+            visit = self.client.post(f"/api/shifts/{first.pk}/mark_absent/").data
         self.auth(self.anna)
         self.assertEqual(self.client.post(f"/api/shift-visits/{visit['id']}/check_out/").status_code, 400)
         result = self.client.post("/api/shift-visits/check_in/", {"shift": second.pk})

@@ -111,6 +111,10 @@ class User(AbstractBaseUser, PermissionsMixin):
     def get_full_name(self):
         return self.__str__()
 
+    @property
+    def available_for_shifts(self):
+        return self.role is not None and self.is_active and not self.on_vacation
+
 
 class AdminUserManager(CustomUserManager):
     def get_queryset(self):
@@ -272,6 +276,8 @@ class Shift(models.Model):
         super().save(*args, **kwargs)
 
     def clean(self):
+        if self.user_id and not self.user.available_for_shifts:
+            raise ValidationError("Сотрудник неактивен или в отпуске. Выберите другого сотрудника.")
         if self.dbegin is None or self.dend is None:
             return
         if self.dend <= self.dbegin:
@@ -285,6 +291,11 @@ class Shift(models.Model):
 
     def __str__(self):
         return f"{self.user} — {self.date_shift} {self.dbegin:%H:%M}–{self.dend:%H:%M}"
+
+    @property
+    def has_started(self):
+        now = timezone.now()
+        return self.date_shift <= timezone.localdate(now) and self.dbegin <= now
 
 
 class Notice(models.Model):
@@ -332,7 +343,7 @@ class ShiftVisit(models.Model):
         LATE = "late", "Опоздал"
         ABSENT = "absent", "Не пришёл"
 
-    shift = models.ForeignKey(Shift, on_delete=models.CASCADE, related_name="visits", verbose_name="Смена")
+    shift = models.ForeignKey(Shift, on_delete=models.PROTECT, related_name="visits", verbose_name="Смена")
     user = models.ForeignKey(
         User,
         limit_choices_to={"role__isnull": False},
@@ -349,6 +360,10 @@ class ShiftVisit(models.Model):
         verbose_name = "Отметка смены"
         verbose_name_plural = "Отметки смен"
         ordering = ["-dbegin"]
+
+    def clean(self):
+        if self.shift_id and self.status == self.Status.ABSENT and not self.shift.has_started:
+            raise ValidationError("Нельзя отметить неявку до начала смены.")
 
     def __str__(self):
         end_str = self.dend.strftime("%H:%M") if self.dend else "—"
